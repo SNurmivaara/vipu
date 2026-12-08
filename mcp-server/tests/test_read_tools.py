@@ -1,5 +1,8 @@
 """Read tools, against the real Flask app."""
 
+from datetime import date
+from unittest.mock import patch
+
 import pytest
 from mcp.client import Client
 
@@ -136,6 +139,55 @@ async def test_get_net_worth_carries_the_latest_breakdown(seeded_server):
 
 
 @pytest.mark.anyio
+async def test_net_worth_and_summary_show_the_saved_market_split(
+    seeded, seeded_server, raw
+):
+    """Example figures: +2000 on a tracked category with 500 put in."""
+    category = next(
+        c
+        for c in seeded.list_net_worth_categories()
+        if c["name"] == "Personal Investments"
+    )
+    raw.put(f"/api/networth/categories/{category['id']}", json={"tracks_market": True})
+    latest = seeded.list_net_worth()[0]
+    entries = [
+        {
+            "category_id": e["category_id"],
+            "amount": e["amount"],
+            "contribution": 500 if e["category_id"] == category["id"] else None,
+        }
+        for e in latest["entries"]
+    ]
+    raw.put(f"/api/networth/{latest['id']}", json={"entries": entries})
+    previous = seeded.list_net_worth()[1]
+    moved = next(
+        e["amount"] for e in latest["entries"] if e["category_id"] == category["id"]
+    ) - next(
+        e["amount"] for e in previous["entries"] if e["category_id"] == category["id"]
+    )
+
+    async with Client(seeded_server) as client:
+        result = await call(client, "get_net_worth")
+        summary = await call(client, "get_financial_summary")
+
+    split = result["latest"]
+    assert split["market_change"] == moved - 500
+    assert split["saved_change"] == split["change_from_previous"] - (moved - 500)
+    assert split["contributions_missing"] == []
+    assert "- Change from previous month: " in summary
+    assert f"market +{moved - 500:.2f} €" in summary
+
+
+@pytest.mark.anyio
+async def test_get_net_worth_describes_the_split(server):
+    async with Client(server) as client:
+        tool = await tool_named(client, "get_net_worth")
+    description = tool.description or ""
+    assert "market_change" in description
+    assert "contributions_missing" in description
+
+
+@pytest.mark.anyio
 async def test_get_net_worth_survives_an_empty_history(server):
     async with Client(server) as client:
         result = await call(client, "get_net_worth")
@@ -187,7 +239,7 @@ async def test_get_fire_projection_can_include_the_walk(seeded, seeded_server):
 
 @pytest.mark.anyio
 async def test_list_budget_snapshots_carries_pay_period_fields(seeded, seeded_server):
-    """pay_period_change is the figure the digest cannot give you."""
+    """The digest gives only the latest snapshot's change; this has the history."""
     async with Client(seeded_server) as client:
         result = await call(client, "list_budget_snapshots", {"limit": 5})
 
@@ -197,9 +249,50 @@ async def test_list_budget_snapshots_carries_pay_period_fields(seeded, seeded_se
     for snapshot in result["snapshots"]:
         assert "pay_period_change" in snapshot
         assert "pay_period_start" in snapshot
+        assert "comparable_change_from_previous" in snapshot
+        assert "comparable_pay_period_change" in snapshot
+        assert "accounts_not_compared" in snapshot
+        assert "accounts_not_compared_from_previous" in snapshot
 
     dates = [s["date"] for s in result["snapshots"]]
     assert dates == sorted(dates, reverse=True)
+
+
+def _snapshot_on(raw, day):
+    """Take a budget snapshot as if today were ``day``."""
+    with patch("app.routes.budget_snapshots.date") as mock_date:
+        mock_date.today.return_value = day
+        mock_date.side_effect = lambda *args, **kw: date(*args, **kw)
+        assert raw.post("/api/budget/snapshots").status_code == 201
+
+
+@pytest.mark.anyio
+async def test_snapshot_changes_leave_out_a_removed_account(raw, server):
+    """An account dropped from tracking is not reported as money spent.
+
+    Example figures only: A goes from 1000 to 900 and B (400) is removed.
+    """
+    a = raw.post("/api/accounts", json={"name": "A", "balance": 1000}).json()
+    b = raw.post("/api/accounts", json={"name": "B", "balance": 400}).json()
+    _snapshot_on(raw, date(2026, 4, 20))
+    raw.put(f"/api/accounts/{a['id']}", json={"balance": 900})
+    raw.delete(f"/api/accounts/{b['id']}")
+    _snapshot_on(raw, date(2026, 5, 1))
+
+    async with Client(server) as client:
+        listed = await call(client, "list_budget_snapshots", {})
+        summary = await call(client, "get_financial_summary")
+
+    latest = listed["snapshots"][0]
+    assert latest["pay_period_change"] == -500.0
+    assert latest["comparable_pay_period_change"] == -100.0
+    assert latest["comparable_change_from_previous"] == -100.0
+    removed = [{"account_name": "B", "side": "removed", "balance": 400.0}]
+    assert latest["accounts_not_compared"] == removed
+    assert latest["accounts_not_compared_from_previous"] == removed
+
+    assert "-100.00 € this pay period" in summary
+    assert "B (removed, 400.00 €)" in summary
 
 
 @pytest.mark.anyio

@@ -13,7 +13,13 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    mapped_column,
+    object_session,
+    relationship,
+)
 
 
 def utc_now() -> datetime:
@@ -486,6 +492,9 @@ class NetWorthCategory(Base):
     is_personal: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
     )  # True = personal, False = company
+    # Value moves with a market (funds, shares, crypto), so a snapshot can
+    # split its change into market movement and money saved.
+    tracks_market: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     display_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
@@ -507,6 +516,7 @@ class NetWorthCategory(Base):
             "group_id": self.group_id,
             "group": self.group.to_dict() if self.group else None,
             "is_personal": self.is_personal,
+            "tracks_market": self.tracks_market,
             "display_order": self.display_order,
             "created_at": self.created_at.isoformat(),
         }
@@ -595,6 +605,60 @@ class NetWorthSnapshot(Base):
         else:
             self.change_from_previous = zero
 
+    def previous_month_snapshot(self) -> "NetWorthSnapshot | None":
+        """The snapshot change_from_previous compares against, if recorded."""
+        session = object_session(self)
+        if session is None:
+            return None
+        if self.month == 1:
+            year, month = self.year - 1, 12
+        else:
+            year, month = self.year, self.month - 1
+        return session.query(NetWorthSnapshot).filter_by(year=year, month=month).first()
+
+    def market_split(self, previous: "NetWorthSnapshot | None") -> dict:
+        """Split change_from_previous into market movement and money saved.
+
+        Market movement is, over tracks_market categories, the change in amount
+        less the money put in that month; everything else in the change is
+        saved. A category missing from either snapshot counts as 0 there, and a
+        null contribution counts as 0 but is named in contributions_missing so
+        the split can be read as approximate. Computed on read, so it follows
+        edits to the previous month and to a category's tracks_market flag.
+        """
+        if previous is None:
+            return {
+                "market_change": None,
+                "saved_change": None,
+                "contributions_missing": [],
+            }
+
+        zero = Decimal(0)
+        market = zero
+        missing: list[str] = []
+        before = {
+            e.category_id: e for e in previous.entries if e.category.tracks_market
+        }
+        for entry in self.entries:
+            if not entry.category.tracks_market:
+                continue
+            previous_entry = before.pop(entry.category_id, None)
+            previous_amount = previous_entry.amount if previous_entry else zero
+            if entry.contribution is None:
+                missing.append(entry.category.name)
+            market += entry.amount - previous_amount - (entry.contribution or zero)
+        # Tracked last month, absent now: valued at 0, contribution unknown.
+        for previous_entry in before.values():
+            missing.append(previous_entry.category.name)
+            market -= previous_entry.amount
+
+        change = self.change_from_previous or zero
+        return {
+            "market_change": float(market),
+            "saved_change": float(change - market),
+            "contributions_missing": missing,
+        }
+
     def to_dict(self, include_entries: bool = True) -> dict:
         """Convert to dictionary."""
 
@@ -623,6 +687,7 @@ class NetWorthSnapshot(Base):
             "change_percent": change_percent,
             "personal_wealth": to_float(self.personal_wealth),
             "company_wealth": to_float(self.company_wealth),
+            **self.market_split(self.previous_month_snapshot()),
         }
 
         if include_entries:
@@ -712,6 +777,9 @@ class NetWorthEntry(Base):
         Integer, ForeignKey("networth_categories.id"), nullable=False
     )
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    # Net money put in (positive) or taken out (negative) during the month.
+    # Null means not recorded, which the market/saved split treats as 0.
+    contribution: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
 
     # Relationships
     snapshot: Mapped["NetWorthSnapshot"] = relationship(
@@ -728,6 +796,9 @@ class NetWorthEntry(Base):
             "category_id": self.category_id,
             "category": self.category.to_dict() if self.category else None,
             "amount": float(self.amount) if self.amount is not None else 0.0,
+            "contribution": (
+                float(self.contribution) if self.contribution is not None else None
+            ),
         }
 
 

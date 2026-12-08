@@ -349,7 +349,20 @@ MIGRATIONS: list[dict] = [
         """,
     },
     {
-        "id": "017_shift_weekend_paydays",
+        "id": "017_networth_market_split",
+        "name": "Add tracks_market to net worth categories and contribution to entries",
+        # Splits a snapshot's change into market movement and money saved.
+        # Additive: no category tracks the market and no contribution is
+        # recorded until the user sets them.
+        "sql": """
+            ALTER TABLE networth_categories
+                ADD COLUMN IF NOT EXISTS tracks_market BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE networth_entries
+                ADD COLUMN IF NOT EXISTS contribution NUMERIC(12,2);
+        """,
+    },
+    {
+        "id": "018_shift_weekend_paydays",
         "name": "Add shift_weekend_paydays to budget_settings",
         # Opt-in: off by default, so no existing payday moves until the user
         # turns it on.

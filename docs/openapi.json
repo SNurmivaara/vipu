@@ -387,7 +387,7 @@
           "Net Worth"
         ],
         "summary": "Create a new net worth snapshot with entries.",
-        "description": "Requires month and year. Entries should be a list of {category_id, amount}.\nCalculated totals are computed automatically from entries."
+        "description": "Requires month and year. Entries should be a list of\n{category_id, amount, contribution?}. contribution is the net money put in\n(negative: taken out) during the month; market_change and saved_change in\nthe response split change_from_previous using it.\nCalculated totals are computed automatically from entries."
       }
     },
     "/api/networth/seed": {
@@ -560,7 +560,7 @@
           "Budget Snapshots"
         ],
         "summary": "List budget snapshots, newest first.",
-        "description": "Each snapshot includes:\n- ``pay_period_change``: cumulative balance change since pay period start\n- ``pay_period_start``: ISO date string for the period this snapshot belongs to\n\nQuery params:\n- ``limit``: max snapshots to return (default 50, max 200)\n- ``offset``: number of snapshots to skip (default 0)\n\nResponse includes ``total`` for pagination."
+        "description": "Each snapshot includes:\n- ``pay_period_change``: cumulative balance change since pay period start\n- ``pay_period_start``: ISO date string for the period this snapshot belongs to\n- ``comparable_change_from_previous`` and ``comparable_pay_period_change``:\nthe same changes summed over the accounts present in both snapshots, so\nan account added to or removed from tracking does not count as money in\nor out\n- ``accounts_not_compared``: ``{account_name, side, balance}`` for each\naccount the comparable pay period change left out, where ``side`` is\n``removed`` (only in the baseline) or ``added`` (only in this snapshot)\n- ``accounts_not_compared_from_previous``: the same for the comparable\nchange from the previous snapshot\n\nEntries are matched by ``account_id``, or by ``account_name`` when an\nentry's ``account_id`` is null.\n\nQuery params:\n- ``limit``: max snapshots to return (default 50, max 200)\n- ``offset``: number of snapshots to skip (default 0)\n\nResponse includes ``total`` for pagination."
       },
       "post": {
         "parameters": [],

@@ -1,6 +1,7 @@
 """Tests for the AI summary digest and GET /api/summary."""
 
 import datetime
+from unittest.mock import patch
 
 import pytest
 
@@ -208,6 +209,77 @@ class TestFigures:
             f"{latest['total_liabilities']:.2f} €" in markdown
         )
         assert "### Trend (newest first)" in markdown
+        # No category tracks the market, so there is no split to report.
+        assert "Change from previous month" not in markdown
+
+    def test_wealth_splits_the_change_into_saved_and_market(self, client, monkeypatch):
+        """Example figures from issue #261: +3500 = saved +1000, market +2500."""
+        freeze(monkeypatch, 2026, 6, 10)
+        assets = client.post(
+            "/api/networth/groups", json={"name": "Assets", "group_type": "asset"}
+        ).json
+        loans = client.post(
+            "/api/networth/groups", json={"name": "Loans", "group_type": "liability"}
+        ).json
+        funds, cash, loan = (
+            client.post(
+                "/api/networth/categories",
+                json={"name": name, "group_id": group["id"], "tracks_market": tracks},
+            ).json["id"]
+            for name, group, tracks in (
+                ("Funds", assets, True),
+                ("Cash", assets, False),
+                ("Loan", loans, False),
+            )
+        )
+        client.post(
+            "/api/networth",
+            json={
+                "year": 2026,
+                "month": 4,
+                "entries": [
+                    {"category_id": funds, "amount": 100000},
+                    {"category_id": cash, "amount": 10000},
+                    {"category_id": loan, "amount": -20000},
+                ],
+            },
+        )
+        may = client.post(
+            "/api/networth",
+            json={
+                "year": 2026,
+                "month": 5,
+                "entries": [
+                    {"category_id": funds, "amount": 103000, "contribution": 500},
+                    {"category_id": cash, "amount": 10200},
+                    {"category_id": loan, "amount": -19700},
+                ],
+            },
+        ).json
+
+        markdown = client.get("/api/summary").json["markdown"]
+        assert (
+            "- Change from previous month: +3500.00 € = saved +1000.00 €, "
+            "market +2500.00 €" in markdown
+        )
+        assert "Approximate" not in markdown
+
+        client.put(
+            f"/api/networth/{may['id']}",
+            json={
+                "entries": [
+                    {"category_id": funds, "amount": 103000},
+                    {"category_id": cash, "amount": 10200},
+                    {"category_id": loan, "amount": -19700},
+                ]
+            },
+        )
+        markdown = client.get("/api/summary").json["markdown"]
+        assert (
+            "- Change from previous month: +3500.00 € = saved +500.00 €, "
+            "market +3000.00 €" in markdown
+        )
+        assert "Approximate: no contribution recorded for Funds" in markdown
 
     def test_fire_inputs_are_labelled_as_derived_or_overridden(
         self, seeded_client, monkeypatch
@@ -333,3 +405,52 @@ class TestShortfall:
         )
         assert "The plan starts " in markdown
         assert "months of surplus, cleared before any goal progresses." in markdown
+
+
+class TestBudgetSnapshot:
+    """The latest budget snapshot's change, over the accounts in both snapshots.
+
+    Example figures only.
+    """
+
+    def _snapshot_on(self, client, day):
+        with patch("app.routes.budget_snapshots.date") as mock_date:
+            mock_date.today.return_value = day
+            mock_date.side_effect = lambda *args, **kw: datetime.date(*args, **kw)
+            assert client.post("/api/budget/snapshots").status_code == 201
+
+    def test_no_line_without_snapshots(self, client, monkeypatch):
+        freeze(monkeypatch, 2026, 6, 10)
+        markdown = client.get("/api/summary").json["markdown"]
+        assert "Latest budget snapshot" not in markdown
+
+    def test_same_accounts_give_one_figure(self, client, monkeypatch):
+        freeze(monkeypatch, 2026, 6, 10)
+        a = client.post("/api/accounts", json={"name": "A", "balance": 1000})
+        self._snapshot_on(client, datetime.date(2026, 4, 20))
+        client.put(f"/api/accounts/{a.json['id']}", json={"balance": 900})
+        self._snapshot_on(client, datetime.date(2026, 5, 1))
+
+        markdown = client.get("/api/summary").json["markdown"]
+        assert (
+            "- Latest budget snapshot (2026-05-01): 900.00 €, -100.00 € this pay "
+            "period (since 2026-04-25).\n" in markdown
+        )
+
+    def test_names_the_accounts_a_change_leaves_out(self, client, monkeypatch):
+        freeze(monkeypatch, 2026, 6, 10)
+        a = client.post("/api/accounts", json={"name": "A", "balance": 1000})
+        b = client.post("/api/accounts", json={"name": "B", "balance": 400})
+        self._snapshot_on(client, datetime.date(2026, 4, 20))
+        client.put(f"/api/accounts/{a.json['id']}", json={"balance": 900})
+        client.delete(f"/api/accounts/{b.json['id']}")
+        self._snapshot_on(client, datetime.date(2026, 5, 1))
+
+        markdown = client.get("/api/summary").json["markdown"]
+        assert (
+            "- Latest budget snapshot (2026-05-01): 900.00 €, -100.00 € this pay "
+            "period (since 2026-04-25) over the accounts in both snapshots. That "
+            "leaves out accounts tracked in only one of them: B (removed, "
+            "400.00 €). Counting those, the totals differ by -500.00 €, which is "
+            "not money spent or earned." in markdown
+        )

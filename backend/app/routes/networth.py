@@ -212,12 +212,14 @@ def create_category() -> Response | tuple[Response, int]:
 
     # Get optional fields
     is_personal = bool(data.get("is_personal", True))
+    tracks_market = bool(data.get("tracks_market", False))
     display_order = parse_int(data.get("display_order", 0), "display_order")
 
     category = NetWorthCategory(
         name=name,
         group_id=group_id,
         is_personal=is_personal,
+        tracks_market=tracks_market,
         display_order=display_order,
     )
     session.add(category)
@@ -259,6 +261,9 @@ def update_category(category_id: int) -> Response | tuple[Response, int]:
 
     if "is_personal" in data:
         category.is_personal = bool(data["is_personal"])
+
+    if "tracks_market" in data:
+        category.tracks_market = bool(data["tracks_market"])
 
     if "display_order" in data:
         category.display_order = parse_int(data["display_order"], "display_order")
@@ -472,12 +477,29 @@ def _validate_entries(entries: list) -> str | None:
             category_id = parse_int(entry["category_id"], f"entries[{i}].category_id")
             if "amount" in entry:
                 parse_amount(entry["amount"], f"entries[{i}].amount")
+            if entry.get("contribution") is not None:
+                parse_amount(entry["contribution"], f"entries[{i}].contribution")
         except InvalidInput as err:
             return err.message
         if category_id in seen:
             return f"entries[{i}].category_id {category_id} appears more than once"
         seen.add(category_id)
     return None
+
+
+def _build_entry(snapshot_id: int, category_id: int, data: dict) -> NetWorthEntry:
+    """A snapshot entry from validated input; contribution stays null if absent."""
+    contribution = data.get("contribution")
+    return NetWorthEntry(
+        snapshot_id=snapshot_id,
+        category_id=category_id,
+        amount=parse_amount(data.get("amount", 0), "amount"),
+        contribution=(
+            parse_amount(contribution, "contribution")
+            if contribution is not None
+            else None
+        ),
+    )
 
 
 def list_snapshot_dicts(session: Session) -> list[dict]:
@@ -566,7 +588,10 @@ def get_previous_entries(year: int, month: int) -> Response | tuple[Response, in
 def create_snapshot() -> Response | tuple[Response, int]:
     """Create a new net worth snapshot with entries.
 
-    Requires month and year. Entries should be a list of {category_id, amount}.
+    Requires month and year. Entries should be a list of
+    {category_id, amount, contribution?}. contribution is the net money put in
+    (negative: taken out) during the month; market_change and saved_change in
+    the response split change_from_previous using it.
     Calculated totals are computed automatically from entries.
     """
     session = get_session()
@@ -606,13 +631,7 @@ def create_snapshot() -> Response | tuple[Response, int]:
             session.rollback()
             return jsonify({"error": f"Category {category_id} not found"}), 400
 
-        amount = parse_amount(entry_data.get("amount", 0), "amount")
-        entry = NetWorthEntry(
-            snapshot_id=snapshot.id,
-            category_id=category_id,
-            amount=amount,
-        )
-        session.add(entry)
+        session.add(_build_entry(snapshot.id, category_id, entry_data))
 
     # Refresh to load entries relationship
     session.flush()
@@ -701,13 +720,7 @@ def update_snapshot(snapshot_id: int) -> Response | tuple[Response, int]:
                 session.rollback()
                 return jsonify({"error": f"Category {category_id} not found"}), 400
 
-            amount = parse_amount(entry_data.get("amount", 0), "amount")
-            entry = NetWorthEntry(
-                snapshot_id=snapshot.id,
-                category_id=category_id,
-                amount=amount,
-            )
-            session.add(entry)
+            session.add(_build_entry(snapshot.id, category_id, entry_data))
 
         # Refresh to load new entries
         session.flush()

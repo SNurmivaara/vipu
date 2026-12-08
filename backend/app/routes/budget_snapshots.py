@@ -41,10 +41,107 @@ def _pay_schedule(session: SQLAlchemySession) -> tuple[int, bool]:
     return settings.payday_day, settings.shift_weekend_paydays
 
 
+def _compare_entries(
+    snap: BudgetSnapshot, earlier: BudgetSnapshot | None
+) -> tuple[float, list[dict]]:
+    """Change in balance over the accounts present in both snapshots.
+
+    Returns the change summed over matched accounts, and the accounts left
+    out: ``removed`` ones are only in ``earlier``, ``added`` ones only in
+    ``snap``. A snapshot total's difference counts those whole balances, so an
+    account dropped from tracking reads as money spent.
+
+    Entries are matched by ``account_id``. An entry whose ``account_id`` is
+    null (its account was deleted, or it was entered by hand) is matched by
+    ``account_name`` to an otherwise unmatched entry instead.
+    """
+    if earlier is None:
+        return 0.0, []
+
+    current = list(snap.entries)
+    previous = list(earlier.entries)
+    pairs: list[tuple[BudgetBalanceEntry, BudgetBalanceEntry]] = []
+
+    previous_by_id = {e.account_id: e for e in previous if e.account_id is not None}
+    unmatched_current: list[BudgetBalanceEntry] = []
+    for entry in current:
+        match = (
+            previous_by_id.pop(entry.account_id, None)
+            if entry.account_id is not None
+            else None
+        )
+        if match is not None:
+            pairs.append((entry, match))
+        else:
+            unmatched_current.append(entry)
+    unmatched_previous = [
+        e for e in previous if e.account_id is None or e.account_id in previous_by_id
+    ]
+
+    # Name matching only where one side has no account_id: two entries with
+    # different ids are different accounts, whatever they are called.
+    still_current: list[BudgetBalanceEntry] = []
+    for entry in unmatched_current:
+        match = next(
+            (
+                e
+                for e in unmatched_previous
+                if e.account_name == entry.account_name
+                and (e.account_id is None or entry.account_id is None)
+            ),
+            None,
+        )
+        if match is not None:
+            unmatched_previous.remove(match)
+            pairs.append((entry, match))
+        else:
+            still_current.append(entry)
+
+    change = sum((cur.balance - prev.balance for cur, prev in pairs), Decimal("0"))
+    not_compared = [
+        {"account_name": e.account_name, "side": "removed", "balance": float(e.balance)}
+        for e in unmatched_previous
+    ] + [
+        {"account_name": e.account_name, "side": "added", "balance": float(e.balance)}
+        for e in still_current
+    ]
+    return float(change), not_compared
+
+
+def _change_fields(
+    snap: BudgetSnapshot,
+    previous: BudgetSnapshot | None,
+    baseline: BudgetSnapshot | None,
+    period_start: date,
+) -> dict:
+    """The computed change fields of one snapshot's response.
+
+    ``previous`` is the snapshot just before it, ``baseline`` the last one
+    before its pay period. ``accounts_not_compared`` lists the accounts the
+    comparable pay period change left out, and
+    ``accounts_not_compared_from_previous`` those the comparable change from
+    the previous snapshot left out.
+    """
+    if baseline is not None:
+        pay_period_change = float(snap.current_balance - baseline.current_balance)
+    else:
+        pay_period_change = 0.0
+    comparable_period, period_not_compared = _compare_entries(snap, baseline)
+    comparable_previous, previous_not_compared = _compare_entries(snap, previous)
+    return {
+        "pay_period_change": pay_period_change,
+        "pay_period_start": period_start.isoformat(),
+        "comparable_change_from_previous": comparable_previous,
+        "comparable_pay_period_change": comparable_period,
+        "accounts_not_compared": period_not_compared,
+        "accounts_not_compared_from_previous": previous_not_compared,
+    }
+
+
 def _compute_pay_period_fields(
     session: SQLAlchemySession, snap: BudgetSnapshot
 ) -> dict:
-    """Compute pay_period_change and pay_period_start for a single snapshot."""
+    """Compute the pay period and comparable change fields for one snapshot."""
     payday_day, shift_weekend = _pay_schedule(session)
 
     period_start = _get_pay_period_start(snap.date, payday_day, shift_weekend)
@@ -56,16 +153,14 @@ def _compute_pay_period_fields(
         .order_by(BudgetSnapshot.date.desc())
         .first()
     )
+    previous = (
+        session.query(BudgetSnapshot)
+        .filter(BudgetSnapshot.date < snap.date)
+        .order_by(BudgetSnapshot.date.desc())
+        .first()
+    )
 
-    if baseline is not None:
-        change = float(snap.current_balance - baseline.current_balance)
-    else:
-        change = 0.0
-
-    return {
-        "pay_period_change": change,
-        "pay_period_start": period_start.isoformat(),
-    }
+    return _change_fields(snap, previous, baseline, period_start)
 
 
 @bp.post("/api/budget/snapshots")
@@ -173,6 +268,18 @@ def list_budget_snapshots() -> Response:
     Each snapshot includes:
     - ``pay_period_change``: cumulative balance change since pay period start
     - ``pay_period_start``: ISO date string for the period this snapshot belongs to
+    - ``comparable_change_from_previous`` and ``comparable_pay_period_change``:
+      the same changes summed over the accounts present in both snapshots, so
+      an account added to or removed from tracking does not count as money in
+      or out
+    - ``accounts_not_compared``: ``{account_name, side, balance}`` for each
+      account the comparable pay period change left out, where ``side`` is
+      ``removed`` (only in the baseline) or ``added`` (only in this snapshot)
+    - ``accounts_not_compared_from_previous``: the same for the comparable
+      change from the previous snapshot
+
+    Entries are matched by ``account_id``, or by ``account_name`` when an
+    entry's ``account_id`` is null.
 
     Query params:
     - ``limit``: max snapshots to return (default 50, max 200)
@@ -181,8 +288,6 @@ def list_budget_snapshots() -> Response:
     Response includes ``total`` for pagination.
     """
     session = get_session()
-
-    payday_day, shift_weekend = _pay_schedule(session)
 
     # Pagination
     # A limit above the page size is clamped to it, as before.
@@ -198,6 +303,19 @@ def list_budget_snapshots() -> Response:
     )
     offset = parse_int(request.args.get("offset", 0), "offset", 0, INT32_MAX)
 
+    snapshots, total = list_budget_snapshot_dicts(session, limit, offset)
+    return jsonify({"snapshots": snapshots, "total": total})
+
+
+def list_budget_snapshot_dicts(
+    session: SQLAlchemySession, limit: int, offset: int = 0
+) -> tuple[list[dict], int]:
+    """One page of budget snapshots, newest first, with computed fields.
+
+    Returns the serialized page and the total number of snapshots.
+    """
+    payday_day, shift_weekend = _pay_schedule(session)
+
     total = session.query(BudgetSnapshot).count()
 
     snapshots = (
@@ -209,7 +327,7 @@ def list_budget_snapshots() -> Response:
     )
 
     if not snapshots:
-        return jsonify({"snapshots": [], "total": total})
+        return [], total
 
     # To compute pay_period_change we need the last snapshot before the
     # oldest pay period on this page as a potential baseline.
@@ -222,57 +340,44 @@ def list_budget_snapshots() -> Response:
         .order_by(BudgetSnapshot.date.desc())
         .first()
     )
+    # The oldest snapshot's predecessor may be on the next page, after the
+    # baseline, so the change from previous needs it separately.
+    prev_snap: BudgetSnapshot | None = (
+        session.query(BudgetSnapshot)
+        .filter(BudgetSnapshot.date < oldest_date)
+        .order_by(BudgetSnapshot.date.desc())
+        .first()
+    )
 
-    # Build chronological list: baseline (if any) + page snapshots
-    chronological: list[BudgetSnapshot] = []
-    if baseline_snap:
-        chronological.append(baseline_snap)
-    chronological.extend(reversed(snapshots))
-
-    # Single pass: track the baseline balance per pay period.
+    # Single pass, oldest first: track the baseline per pay period.
     # When the period changes, the last snapshot of the previous period
     # becomes the new baseline. Within a period, all snapshots compare
     # against the same baseline.
-    pay_period_data: dict[int, tuple[float, str]] = {}
+    computed: dict[int, dict] = {}
     current_period: date | None = None
-    period_baseline: Decimal | None = None
-    prev_balance: Decimal | None = (
-        baseline_snap.current_balance if baseline_snap else None
-    )
+    period_baseline: BudgetSnapshot | None = None
 
-    start_idx = 1 if baseline_snap else 0
-    for snap in chronological[start_idx:]:
+    for snap in reversed(snapshots):
         period_start = _get_pay_period_start(snap.date, payday_day, shift_weekend)
 
         if period_start != current_period:
             # Entering a new pay period — baseline is the last snapshot
             # from the previous period
+            period_baseline = baseline_snap if current_period is None else prev_snap
             current_period = period_start
-            period_baseline = prev_balance
 
-        if period_baseline is not None:
-            change = float(snap.current_balance - period_baseline)
-        else:
-            change = 0.0
-
-        pay_period_data[snap.id] = (change, period_start.isoformat())
-        prev_balance = snap.current_balance
+        computed[snap.id] = _change_fields(
+            snap, prev_snap, period_baseline, period_start
+        )
+        prev_snap = snap
 
     result = []
     for snap in snapshots:
         d = snap.to_dict()
-        change, period_start_str = pay_period_data.get(
-            snap.id,
-            (
-                0.0,
-                _get_pay_period_start(snap.date, payday_day, shift_weekend).isoformat(),
-            ),
-        )
-        d["pay_period_change"] = change
-        d["pay_period_start"] = period_start_str
+        d.update(computed[snap.id])
         result.append(d)
 
-    return jsonify({"snapshots": result, "total": total})
+    return result, total
 
 
 @bp.put("/api/budget/snapshots/<int:snapshot_id>")
