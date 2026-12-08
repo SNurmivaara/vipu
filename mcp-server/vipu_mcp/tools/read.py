@@ -19,10 +19,11 @@ for drilling in afterwards.
 
 It covers the current cash position and the two pay periods ahead, the latest \
 budget snapshot's change this pay period (over the accounts in both snapshots, \
-naming any it left out), the frequency-normalized monthly rates, every income, account and expense line, the \
-financial roadmap, net worth and its trend, and the FIRE projection. It also \
-states the caveats that make those figures readable: the budget section is live \
-while the wealth section is a monthly snapshot and can lag it by weeks, a card \
+naming any it left out), the frequency-normalized monthly rates, every income, \
+account and expense line, the financial roadmap, net worth and its trend, and \
+the FIRE projection. It also states the caveats that make those figures \
+readable: the budget section is live while the wealth section is a monthly \
+snapshot and can lag it by weeks, a card \
 balance is charged once rather than in every period, an occurrence settled in \
 the current period is listed but excluded from its totals while one ticked off \
 early in the next period still counts in that period and is noted as already in \
