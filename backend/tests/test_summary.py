@@ -1,6 +1,7 @@
 """Tests for the AI summary digest and GET /api/summary."""
 
 import datetime
+from unittest.mock import patch
 
 import pytest
 
@@ -333,3 +334,52 @@ class TestShortfall:
         )
         assert "The plan starts " in markdown
         assert "months of surplus, cleared before any goal progresses." in markdown
+
+
+class TestBudgetSnapshot:
+    """The latest budget snapshot's change, over the accounts in both snapshots.
+
+    Example figures only.
+    """
+
+    def _snapshot_on(self, client, day):
+        with patch("app.routes.budget_snapshots.date") as mock_date:
+            mock_date.today.return_value = day
+            mock_date.side_effect = lambda *args, **kw: datetime.date(*args, **kw)
+            assert client.post("/api/budget/snapshots").status_code == 201
+
+    def test_no_line_without_snapshots(self, client, monkeypatch):
+        freeze(monkeypatch, 2026, 6, 10)
+        markdown = client.get("/api/summary").json["markdown"]
+        assert "Latest budget snapshot" not in markdown
+
+    def test_same_accounts_give_one_figure(self, client, monkeypatch):
+        freeze(monkeypatch, 2026, 6, 10)
+        a = client.post("/api/accounts", json={"name": "A", "balance": 1000})
+        self._snapshot_on(client, datetime.date(2026, 4, 20))
+        client.put(f"/api/accounts/{a.json['id']}", json={"balance": 900})
+        self._snapshot_on(client, datetime.date(2026, 5, 1))
+
+        markdown = client.get("/api/summary").json["markdown"]
+        assert (
+            "- Latest budget snapshot (2026-05-01): 900.00 €, -100.00 € this pay "
+            "period (since 2026-04-25).\n" in markdown
+        )
+
+    def test_names_the_accounts_a_change_leaves_out(self, client, monkeypatch):
+        freeze(monkeypatch, 2026, 6, 10)
+        a = client.post("/api/accounts", json={"name": "A", "balance": 1000})
+        b = client.post("/api/accounts", json={"name": "B", "balance": 400})
+        self._snapshot_on(client, datetime.date(2026, 4, 20))
+        client.put(f"/api/accounts/{a.json['id']}", json={"balance": 900})
+        client.delete(f"/api/accounts/{b.json['id']}")
+        self._snapshot_on(client, datetime.date(2026, 5, 1))
+
+        markdown = client.get("/api/summary").json["markdown"]
+        assert (
+            "- Latest budget snapshot (2026-05-01): 900.00 €, -100.00 € this pay "
+            "period (since 2026-04-25) over the accounts in both snapshots. That "
+            "leaves out accounts tracked in only one of them: B (removed, "
+            "400.00 €). Counting those, the totals differ by -500.00 €, which is "
+            "not money spent or earned." in markdown
+        )

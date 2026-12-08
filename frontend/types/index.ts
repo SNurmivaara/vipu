@@ -185,8 +185,21 @@ export interface BudgetSnapshot {
   change_from_previous: number;
   pay_period_change: number;
   pay_period_start: string;
+  // The changes over only the accounts present in both snapshots.
+  comparable_change_from_previous: number;
+  comparable_pay_period_change: number;
+  // Accounts the comparable pay period change, and the comparable change from
+  // the previous snapshot, left out.
+  accounts_not_compared: AccountNotCompared[];
+  accounts_not_compared_from_previous: AccountNotCompared[];
   notes: string | null;
   entries: BudgetBalanceEntry[];
+}
+
+export interface AccountNotCompared {
+  account_name: string;
+  side: "added" | "removed";
+  balance: number;
 }
 
 // Occurrence overrides are set by ticking a payment off, never by the edit

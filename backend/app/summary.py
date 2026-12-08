@@ -21,6 +21,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.routes.budget import build_budget_payload
+from app.routes.budget_snapshots import list_budget_snapshot_dicts
 from app.routes.forecasting import build_projection
 from app.routes.goals import build_goal_progress, build_roadmap
 from app.routes.networth import list_snapshot_dicts
@@ -189,7 +190,41 @@ def _as_of_section(lines: list[str], accounts: list[dict], latest: dict | None) 
     lines.append("")
 
 
-def _budget_section(lines: list[str], budget: dict) -> None:
+def signed(value: object) -> str:
+    """Money with an explicit plus sign on a gain."""
+    return f"{'+' if _dec(value) > 0 else ''}{eur(value)}"
+
+
+def budget_snapshot_line(snapshot: dict) -> str:
+    """The latest budget snapshot and its change this pay period.
+
+    Uses the change over the accounts in both snapshots. When an account was
+    added or removed in between, the totals differ by its whole balance, so
+    the line names those accounts and gives the raw figure as well.
+    """
+    line = (
+        f"- Latest budget snapshot ({snapshot['date']}): "
+        f"{eur(snapshot['current_balance'])}, "
+        f"{signed(snapshot['comparable_pay_period_change'])} this pay period "
+        f"(since {snapshot['pay_period_start']})"
+    )
+    left_out = snapshot["accounts_not_compared"]
+    if not left_out:
+        return line + "."
+    accounts = ", ".join(
+        f"{a['account_name']} ({a['side']}, {eur(a['balance'])})" for a in left_out
+    )
+    return (
+        f"{line} over the accounts in both snapshots. That leaves out accounts "
+        f"tracked in only one of them: {accounts}. Counting those, the totals "
+        f"differ by {signed(snapshot['pay_period_change'])}, which is not money "
+        "spent or earned."
+    )
+
+
+def _budget_section(
+    lines: list[str], budget: dict, budget_snapshot: dict | None = None
+) -> None:
     """Current position, monthly rates, income, accounts and expenses."""
     totals = budget["totals"]
     settings = budget["settings"]
@@ -284,6 +319,8 @@ def _budget_section(lines: list[str], budget: dict) -> None:
         "- A card balance is charged once, on its first due day from today, not "
         "in every period."
     )
+    if budget_snapshot:
+        lines.append(budget_snapshot_line(budget_snapshot))
     lines.append("")
 
     lines.append("### Monthly rates")
@@ -596,6 +633,7 @@ def build_financial_summary(session: Session, today: date) -> str:
     snapshots = list_snapshot_dicts(session)
     goals = build_goal_progress(session)
     projection = build_projection(session)
+    budget_snapshots, _ = list_budget_snapshot_dicts(session, limit=1)
 
     lines: list[str] = []
     latest: dict[str, Any] | None = snapshots[0] if snapshots else None
@@ -606,7 +644,7 @@ def build_financial_summary(session: Session, today: date) -> str:
     lines.append("")
 
     _as_of_section(lines, budget["accounts"], latest)
-    _budget_section(lines, budget)
+    _budget_section(lines, budget, budget_snapshots[0] if budget_snapshots else None)
     _roadmap_section(lines, budget, roadmap)
     _wealth_section(lines, snapshots, goals)
     _fire_section(lines, budget, projection)

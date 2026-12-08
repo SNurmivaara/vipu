@@ -301,3 +301,173 @@ class TestAccountDeletionResilience:
         assert len(account_name) > 0
         assert "balance" in entry
         assert "is_credit" in entry
+
+
+def _snapshot_on(client, day):
+    """POST a budget snapshot as if today were ``day``."""
+    with patch("app.routes.budget_snapshots.date") as mock_date:
+        mock_date.today.return_value = day
+        mock_date.side_effect = lambda *args, **kw: date(*args, **kw)
+        resp = client.post("/api/budget/snapshots")
+    assert resp.status_code in (200, 201)
+    return resp.json["snapshot"]
+
+
+def _listed(client, **params):
+    """The listed snapshots by date, from GET /api/budget/snapshots."""
+    resp = client.get("/api/budget/snapshots", query_string=params)
+    assert resp.status_code == 200
+    return {s["date"]: s for s in resp.json["snapshots"]}
+
+
+class TestComparableChanges:
+    """Changes computed over the accounts present in both snapshots.
+
+    Example figures only. Payday is the default 25th, so 2026-04-20 closes the
+    pay period that 2026-05-01 compares against.
+    """
+
+    BASELINE = date(2026, 4, 20)
+    LATER = date(2026, 5, 1)
+
+    def _account(self, client, name, balance, is_credit=False):
+        resp = client.post(
+            "/api/accounts",
+            json={"name": name, "balance": balance, "is_credit": is_credit},
+        )
+        assert resp.status_code == 201
+        return resp.json["id"]
+
+    def test_removed_account_is_left_out(self, client):
+        a = self._account(client, "A", 1000)
+        b = self._account(client, "B", 400)
+        _snapshot_on(client, self.BASELINE)
+
+        client.put(f"/api/accounts/{a}", json={"balance": 900})
+        assert client.delete(f"/api/accounts/{b}").status_code == 200
+        created = _snapshot_on(client, self.LATER)
+
+        listed = _listed(client)[self.LATER.isoformat()]
+        for snap in (created, listed):
+            assert snap["pay_period_change"] == -500.0
+            assert snap["comparable_pay_period_change"] == -100.0
+            assert snap["accounts_not_compared"] == [
+                {"account_name": "B", "side": "removed", "balance": 400.0}
+            ]
+            assert snap["change_from_previous"] == -500.0
+            assert snap["comparable_change_from_previous"] == -100.0
+            assert snap["accounts_not_compared_from_previous"] == [
+                {"account_name": "B", "side": "removed", "balance": 400.0}
+            ]
+
+    def test_added_account_is_left_out(self, client):
+        a = self._account(client, "A", 1000)
+        _snapshot_on(client, self.BASELINE)
+
+        client.put(f"/api/accounts/{a}", json={"balance": 1200})
+        self._account(client, "New", 300)
+        _snapshot_on(client, self.LATER)
+
+        snap = _listed(client)[self.LATER.isoformat()]
+        assert snap["pay_period_change"] == 500.0
+        assert snap["comparable_pay_period_change"] == 200.0
+        assert snap["accounts_not_compared"] == [
+            {"account_name": "New", "side": "added", "balance": 300.0}
+        ]
+
+    def test_same_accounts_match_the_existing_fields(self, client):
+        """A credit card's negative balance is compared like any other."""
+        a = self._account(client, "A", 1000)
+        card = self._account(client, "Card", -300, is_credit=True)
+        _snapshot_on(client, self.BASELINE)
+
+        client.put(f"/api/accounts/{a}", json={"balance": 1100})
+        client.put(f"/api/accounts/{card}", json={"balance": -500})
+        _snapshot_on(client, self.LATER)
+
+        snaps = _listed(client)
+        for snap in snaps.values():
+            assert snap["comparable_pay_period_change"] == snap["pay_period_change"]
+            assert (
+                snap["comparable_change_from_previous"] == snap["change_from_previous"]
+            )
+            assert snap["accounts_not_compared"] == []
+            assert snap["accounts_not_compared_from_previous"] == []
+        assert snaps[self.LATER.isoformat()]["comparable_pay_period_change"] == -100.0
+
+    def test_renamed_account_is_matched_by_id(self, client):
+        a = self._account(client, "A", 1000)
+        _snapshot_on(client, self.BASELINE)
+
+        client.put(f"/api/accounts/{a}", json={"name": "A renamed", "balance": 950})
+        snap = _snapshot_on(client, self.LATER)
+
+        assert snap["comparable_pay_period_change"] == -50.0
+        assert snap["accounts_not_compared"] == []
+
+    def test_different_ids_with_the_same_name_are_not_matched(self, client):
+        old = self._account(client, "Same", 1000)
+        _snapshot_on(client, self.BASELINE)
+
+        self._account(client, "Same", 700)
+        client.delete(f"/api/accounts/{old}")
+        snap = _snapshot_on(client, self.LATER)
+
+        assert snap["comparable_pay_period_change"] == 0.0
+        assert snap["accounts_not_compared"] == [
+            {"account_name": "Same", "side": "removed", "balance": 1000.0},
+            {"account_name": "Same", "side": "added", "balance": 700.0},
+        ]
+
+    def test_null_account_id_is_matched_by_name(self, client):
+        a = self._account(client, "A", 1000)
+        baseline = _snapshot_on(client, self.BASELINE)
+        # Hand-entered entries carry no account_id.
+        resp = client.put(
+            f"/api/budget/snapshots/{baseline['id']}",
+            json={
+                "entries": [
+                    {"account_name": "A", "balance": 1000},
+                    {"account_name": "Gone", "balance": 50},
+                ]
+            },
+        )
+        assert resp.status_code == 200
+
+        client.put(f"/api/accounts/{a}", json={"balance": 800})
+        snap = _snapshot_on(client, self.LATER)
+
+        assert snap["pay_period_change"] == -250.0
+        assert snap["comparable_pay_period_change"] == -200.0
+        assert snap["accounts_not_compared"] == [
+            {"account_name": "Gone", "side": "removed", "balance": 50.0}
+        ]
+
+    def test_first_snapshot_has_nothing_to_compare(self, client):
+        self._account(client, "A", 1000)
+        snap = _snapshot_on(client, self.BASELINE)
+        assert snap["comparable_pay_period_change"] == 0.0
+        assert snap["comparable_change_from_previous"] == 0.0
+        assert snap["accounts_not_compared"] == []
+        assert snap["accounts_not_compared_from_previous"] == []
+
+    def test_previous_snapshot_on_the_next_page(self, client):
+        """The oldest snapshot on a page still compares with its predecessor."""
+        a = self._account(client, "A", 1000)
+        b = self._account(client, "B", 400)
+        _snapshot_on(client, date(2026, 4, 26))
+        client.put(f"/api/accounts/{a}", json={"balance": 900})
+        client.delete(f"/api/accounts/{b}")
+        _snapshot_on(client, self.LATER)
+
+        page = _listed(client, limit=1)
+        assert list(page) == [self.LATER.isoformat()]
+        snap = page[self.LATER.isoformat()]
+        assert snap["comparable_change_from_previous"] == -100.0
+        assert snap["accounts_not_compared_from_previous"] == [
+            {"account_name": "B", "side": "removed", "balance": 400.0}
+        ]
+        # Both are in the same pay period, which has no baseline before it.
+        assert snap["pay_period_change"] == 0.0
+        assert snap["comparable_pay_period_change"] == 0.0
+        assert snap["accounts_not_compared"] == []

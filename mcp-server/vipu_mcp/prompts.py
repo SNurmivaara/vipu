@@ -27,9 +27,11 @@ worth goal against its pace. Where the linear pace and the FIRE projection \
 disagree about a target, say which is which rather than picking one; goal math \
 assumes no growth and FIRE compounds.
 5. Finish with what has changed since the last budget snapshot. Use \
-list_budget_snapshots for that, and read pay_period_change rather than \
-change_from_previous when the question is how far through this period's money \
-we are.
+list_budget_snapshots for that, and read comparable_pay_period_change rather \
+than comparable_change_from_previous when the question is how far through this \
+period's money we are. The comparable figures leave out accounts that were not \
+tracked in both snapshots; name those from accounts_not_compared rather than \
+counting their balances as spending.
 
 Be concrete about amounts and dates. Flag anything that looks like a mistake in \
 the data rather than reporting it as fact.\
