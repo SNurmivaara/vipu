@@ -58,7 +58,7 @@ export function AllocationChart({ snapshot }: AllocationChartProps) {
 
   if (!snapshot || chartData.length === 0) {
     return (
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
         <div className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-4">
           Asset Allocation
         </div>
@@ -100,13 +100,13 @@ export function AllocationChart({ snapshot }: AllocationChartProps) {
   const remainingGroups = chartData.slice(TOP_CARDS_COUNT);
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+    <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
       <div className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-4">
         Asset Allocation
       </div>
       <div className="flex items-center gap-4">
         {/* Pie Chart */}
-        <div className="h-48 w-48 flex-shrink-0">
+        <div className="h-48 w-48 shrink-0">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart role="img" aria-label="Asset allocation pie chart">
               <Pie
@@ -142,7 +142,7 @@ export function AllocationChart({ snapshot }: AllocationChartProps) {
                 className="flex items-center gap-2 px-2 py-1.5 rounded-md bg-gray-50 dark:bg-gray-800"
               >
                 <div
-                  className="w-3 h-3 rounded-full flex-shrink-0"
+                  className="w-3 h-3 rounded-full shrink-0"
                   style={{ backgroundColor: item.color }}
                 />
                 <div className="flex-1 min-w-0 text-sm">
@@ -163,7 +163,7 @@ export function AllocationChart({ snapshot }: AllocationChartProps) {
               {remainingGroups.map((item, index) => (
                 <div key={index} className="flex items-center gap-1.5 text-sm">
                   <div
-                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: item.color }}
                   />
                   <span className="text-gray-500 dark:text-gray-400">{item.name}</span>

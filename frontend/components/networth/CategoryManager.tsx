@@ -286,7 +286,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                         className={cn(
                           "w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md",
                           "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-                          "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         )}
                       />
                     </div>
@@ -315,7 +315,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                                   <Select.Item
                                     key={t.value}
                                     value={t.value}
-                                    className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-gray-900 dark:text-gray-100 outline-none"
+                                    className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm text-gray-900 dark:text-gray-100 outline-hidden"
                                   >
                                     <Select.ItemText>{t.label}</Select.ItemText>
                                   </Select.Item>
@@ -337,7 +337,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                             onChange={(e) =>
                               setGroupFormState((s) => ({ ...s, color: e.target.value }))
                             }
-                            className="w-10 h-10 rounded border border-gray-300 dark:border-gray-700 cursor-pointer"
+                            className="w-10 h-10 rounded-sm border border-gray-300 dark:border-gray-700 cursor-pointer"
                           />
                           <div className="flex gap-1 flex-wrap">
                             {DEFAULT_COLORS.map((color) => (
@@ -347,7 +347,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                                 aria-label={`Select color ${color}`}
                                 onClick={() => setGroupFormState((s) => ({ ...s, color }))}
                                 className={cn(
-                                  "w-8 h-8 rounded border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
+                                  "w-8 h-8 rounded-sm border-2 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500",
                                   groupFormState.color === color
                                     ? "border-gray-800 dark:border-white scale-110"
                                     : "border-transparent"
@@ -371,7 +371,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                         className={cn(
                           "w-20 px-2 py-1 border border-gray-300 dark:border-gray-700 rounded-md",
                           "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm",
-                          "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         )}
                       />
                     </div>
@@ -476,7 +476,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                         className={cn(
                           "w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md",
                           "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-                          "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         )}
                       />
                     </div>
@@ -504,7 +504,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                                 <Select.Item
                                   key={g.id}
                                   value={String(g.id)}
-                                  className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-gray-900 dark:text-gray-100 outline-none flex items-center gap-2"
+                                  className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm text-gray-900 dark:text-gray-100 outline-hidden flex items-center gap-2"
                                 >
                                   <span
                                     className="w-3 h-3 rounded-full"
@@ -530,7 +530,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                           onChange={(e) =>
                             setCategoryFormState((s) => ({ ...s, is_personal: e.target.checked }))
                           }
-                          className="h-4 w-4 rounded border-gray-300"
+                          className="h-4 w-4 rounded-sm border-gray-300"
                         />
                         <span className="text-sm text-gray-700 dark:text-gray-300">Personal</span>
                       </label>
@@ -545,7 +545,7 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                           className={cn(
                             "w-20 px-2 py-1 border border-gray-300 dark:border-gray-700 rounded-md",
                             "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm",
-                            "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                           )}
                         />
                       </div>

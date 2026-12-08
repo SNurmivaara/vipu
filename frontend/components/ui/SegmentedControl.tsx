@@ -41,9 +41,9 @@ export function SegmentedControl({
           onClick={() => onChange(option.value)}
           className={cn(
             "px-3 py-1.5 text-sm font-medium rounded-md transition-all",
-            "focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
+            "focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
             value === option.value
-              ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm"
+              ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-xs"
               : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
           )}
         >

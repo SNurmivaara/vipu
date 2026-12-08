@@ -157,7 +157,7 @@ export function EditDialog({
                           [field.name]: e.target.checked,
                         }))
                       }
-                      className="h-4 w-4 rounded border-gray-300"
+                      className="h-4 w-4 rounded-sm border-gray-300"
                     />
                     <Label.Root
                       htmlFor={field.name}
@@ -188,7 +188,7 @@ export function EditDialog({
                         }
                         className={cn(
                           "px-3 py-2 border border-r-0 rounded-l-md font-medium text-lg",
-                          "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:z-10",
+                          "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:z-10",
                           signs[field.name] === "negative"
                             ? "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 border-red-300 dark:border-red-700"
                             : "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700"
@@ -220,7 +220,7 @@ export function EditDialog({
                         className={cn(
                           "flex-1 px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-r-md",
                           "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-                          "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         )}
                       />
                     </div>
@@ -268,7 +268,7 @@ export function EditDialog({
                       className={cn(
                         "w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md",
                         "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-                        "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       )}
                     />
                   </>
@@ -292,7 +292,7 @@ export function EditDialog({
                       className={cn(
                         "w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md",
                         "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-                        "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       )}
                     >
                       {field.options?.map((option) => (
@@ -351,7 +351,7 @@ export function EditDialog({
                       className={cn(
                         "w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md",
                         "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-                        "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       )}
                     />
                   </>
@@ -369,7 +369,7 @@ export function EditDialog({
                       onDelete();
                       onOpenChange(false);
                     }}
-                    className="px-4 py-2 text-sm text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                    className="px-4 py-2 text-sm text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
                   >
                     Delete
                   </button>
@@ -379,14 +379,14 @@ export function EditDialog({
                 <Dialog.Close asChild>
                   <button
                     type="button"
-                    className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-500"
+                    className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gray-500"
                   >
                     Cancel
                   </button>
                 </Dialog.Close>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
                 >
                   {isNew ? "Create" : "Save"}
                 </button>

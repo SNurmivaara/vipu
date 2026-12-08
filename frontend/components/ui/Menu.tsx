@@ -47,7 +47,7 @@ export function MenuItem({
   return (
     <DropdownMenu.Item
       className={cn(
-        "flex items-center px-3 py-2 text-sm rounded-md cursor-pointer outline-none",
+        "flex items-center px-3 py-2 text-sm rounded-md cursor-pointer outline-hidden",
         "transition-colors",
         destructive
           ? "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 focus:bg-red-50 dark:focus:bg-red-900/20"
