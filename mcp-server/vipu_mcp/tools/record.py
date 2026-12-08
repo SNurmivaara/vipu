@@ -39,7 +39,9 @@ Upserts on today's date: taking a second snapshot today overwrites the first \
 rather than adding one.
 
 Returns the new change_from_previous and pay_period_change alongside the \
-recomputed cash low point.\
+recomputed cash low point. comparable_pay_period_change is the pay period change \
+over only the accounts in both snapshots, and accounts_not_compared names the \
+accounts it left out; prefer it when that list is not empty.\
 """
 
 RECORD_NET_WORTH_DESCRIPTION = """\
@@ -133,6 +135,8 @@ def register(server: MCPServer, client: VipuClient) -> None:
             "change_from_previous": snapshot["change_from_previous"],
             "pay_period_change": snapshot["pay_period_change"],
             "pay_period_start": snapshot["pay_period_start"],
+            "comparable_pay_period_change": snapshot["comparable_pay_period_change"],
+            "accounts_not_compared": snapshot["accounts_not_compared"],
             **_cash_state(client),
         }
 

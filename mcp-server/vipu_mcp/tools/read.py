@@ -17,8 +17,9 @@ The whole of the user's finances as one markdown document. Call this first for \
 any open-ended question about how they are doing; the more specific tools are \
 for drilling in afterwards.
 
-It covers the current cash position and the two pay periods ahead, the \
-frequency-normalized monthly rates, every income, account and expense line, the \
+It covers the current cash position and the two pay periods ahead, the latest \
+budget snapshot's change this pay period (over the accounts in both snapshots, \
+naming any it left out), the frequency-normalized monthly rates, every income, account and expense line, the \
 financial roadmap, net worth and its trend, and the FIRE projection. It also \
 states the caveats that make those figures readable: the budget section is live \
 while the wealth section is a monthly snapshot and can lag it by weeks, a card \
@@ -126,7 +127,17 @@ month go?".
 taken. `pay_period_change` compares against the last snapshot of the previous \
 pay period, so it answers "how far through this period's money are we?" rather \
 than "what changed since I last looked?". `pay_period_start` is the payday that \
-opened the period a snapshot belongs to.\
+opened the period a snapshot belongs to.
+
+Both of those subtract snapshot totals, so an account added to or removed from \
+tracking in between counts its whole balance as money in or out. \
+`comparable_change_from_previous` and `comparable_pay_period_change` are the same \
+changes over only the accounts present in both snapshots; prefer them. \
+`accounts_not_compared` lists what the comparable pay period change left out \
+(`side` is `added` or `removed`, with the balance), and \
+`accounts_not_compared_from_previous` does the same for the change from the \
+previous snapshot. When either list is not empty, say which accounts were left \
+out rather than reporting the raw difference as spending.\
 """
 
 

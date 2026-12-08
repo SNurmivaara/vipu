@@ -172,6 +172,12 @@ class TestRecordBudgetSnapshot:
         )
         assert "change_from_previous" in result
         assert "pay_period_change" in result
+        snapshot = result["snapshot"]
+        assert (
+            result["comparable_pay_period_change"]
+            == snapshot["comparable_pay_period_change"]
+        )
+        assert result["accounts_not_compared"] == snapshot["accounts_not_compared"]
 
     @pytest.mark.anyio
     async def test_a_second_snapshot_today_replaces_the_first(
