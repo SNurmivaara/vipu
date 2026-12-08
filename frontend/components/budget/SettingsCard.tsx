@@ -31,6 +31,11 @@ const settingsFields = [
     max: 31,
     step: 1,
   },
+  {
+    name: "shift_weekend_paydays",
+    label: "Weekend payday moves to the Friday before",
+    type: "checkbox" as const,
+  },
 ];
 
 export function SettingsCard({ settings }: SettingsCardProps) {
@@ -53,6 +58,7 @@ export function SettingsCard({ settings }: SettingsCardProps) {
     const data = {
       tax_percentage: values.tax_percentage as number,
       payday_day: values.payday_day as number,
+      shift_weekend_paydays: values.shift_weekend_paydays as boolean,
     };
     updateMutation.mutate(data);
   };
@@ -77,6 +83,7 @@ export function SettingsCard({ settings }: SettingsCardProps) {
           </span>
           <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
             {settings.payday_day}
+            {settings.shift_weekend_paydays && " (Fri if weekend)"}
           </span>
         </span>
       </button>
@@ -89,6 +96,7 @@ export function SettingsCard({ settings }: SettingsCardProps) {
         initialValues={{
           tax_percentage: settings.tax_percentage,
           payday_day: settings.payday_day,
+          shift_weekend_paydays: settings.shift_weekend_paydays,
         }}
         onSave={handleSave}
       />

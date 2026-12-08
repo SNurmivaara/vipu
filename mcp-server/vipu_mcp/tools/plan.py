@@ -79,12 +79,18 @@ in the same call.\
 """
 
 BUDGET_SETTINGS_DESCRIPTION = """\
-Change the default tax percentage or the payday day of month.
+Change the default tax percentage, the payday day of month, or whether a \
+payday on a weekend moves to the Friday before.
 
 `payday_day` is structural: the budget month rolls over on payday rather than \
 on the 1st, so changing it moves the boundaries of both pay periods and \
 therefore every period total and the cash low point. Returns the recomputed \
 period boundaries so the shift is visible.
+
+`shift_weekend_paydays` is structural too: when true, a payday and any income \
+occurrence falling on a Saturday or Sunday move to the preceding Friday, as \
+employers pay on the banking day before. Bills keep their dates. Bank holidays \
+are not taken into account.
 
 `tax_percentage` is the default applied to taxed income lines that do not carry \
 their own rate.\
@@ -353,7 +359,9 @@ def register(server: MCPServer, client: VipuClient, read_only: bool = False) -> 
         ),
     )
     def update_budget_settings(
-        tax_percentage: float | None = None, payday_day: int | None = None
+        tax_percentage: float | None = None,
+        payday_day: int | None = None,
+        shift_weekend_paydays: bool | None = None,
     ) -> dict[str, Any]:
         """Change the default tax rate or the payday, and report the effect."""
         payload: dict[str, Any] = {}
@@ -361,6 +369,8 @@ def register(server: MCPServer, client: VipuClient, read_only: bool = False) -> 
             payload["tax_percentage"] = tax_percentage
         if payday_day is not None:
             payload["payday_day"] = payday_day
+        if shift_weekend_paydays is not None:
+            payload["shift_weekend_paydays"] = shift_weekend_paydays
 
         settings = client.update_budget_settings(payload)
         totals = client.get_budget()["totals"]
