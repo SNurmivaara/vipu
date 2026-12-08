@@ -13,7 +13,7 @@ export function SummaryCards({ snapshots }: SummaryCardsProps) {
   if (!latest) {
     return (
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
           <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
             Net Worth
           </div>
@@ -21,7 +21,7 @@ export function SummaryCards({ snapshots }: SummaryCardsProps) {
             No data
           </div>
         </div>
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
           <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
             Monthly Change
           </div>
@@ -29,7 +29,7 @@ export function SummaryCards({ snapshots }: SummaryCardsProps) {
             No data
           </div>
         </div>
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
           <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
             Personal / Company
           </div>
@@ -55,7 +55,7 @@ export function SummaryCards({ snapshots }: SummaryCardsProps) {
 
   return (
     <div className="grid gap-4 sm:grid-cols-3">
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
         <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
           Net Worth
         </div>
@@ -74,7 +74,7 @@ export function SummaryCards({ snapshots }: SummaryCardsProps) {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
         <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
           Monthly Change
         </div>
@@ -88,7 +88,7 @@ export function SummaryCards({ snapshots }: SummaryCardsProps) {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
         <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
           Personal / Company
         </div>

@@ -246,14 +246,14 @@ export function GoalsSection({
   }
 
   return (
-    <section className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800">
+    <section className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800">
       <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center">
         <h2 className="font-semibold text-gray-900 dark:text-gray-100">
           Net Worth Goals
         </h2>
         <button
           onClick={openNew}
-          className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 px-3 py-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 px-3 py-2 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           + Add
         </button>

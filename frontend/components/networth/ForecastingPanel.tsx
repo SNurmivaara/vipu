@@ -201,12 +201,12 @@ export function ForecastingPanel() {
   // Only show full loading skeleton on initial load, not during refetches
   if (settingsLoading || (fireLoading && result.projections.length === 0)) {
     return (
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4 h-32 animate-pulse" />
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4 h-32 animate-pulse" />
     );
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4 space-y-4">
+    <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -221,7 +221,7 @@ export function ForecastingPanel() {
           aria-label="Toggle FIRE forecast settings"
           onClick={() => setShowSettings((v) => !v)}
           className={cn(
-            "flex items-center gap-1.5 px-2.5 py-1.5 text-sm rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
+            "flex items-center gap-1.5 px-2.5 py-1.5 text-sm rounded-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500",
             showSettings
               ? "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300"
               : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
@@ -363,7 +363,7 @@ export function ForecastingPanel() {
                   Monthly savings go to
                 </label>
                 <select
-                  className="w-full rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-sm"
+                  className="w-full rounded-sm border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-sm"
                   value={settings.contributionGroup ?? ""}
                   onChange={(e) =>
                     updateSetting("contributionGroup", e.target.value || null)
@@ -518,7 +518,7 @@ export function ForecastingPanel() {
               id="pension-guarantee"
               checked={settings.pensionGuaranteeEnabled}
               onChange={(e) => updateSetting("pensionGuaranteeEnabled", e.target.checked)}
-              className="rounded border-gray-300 dark:border-gray-600 text-emerald-600 focus:ring-emerald-500"
+              className="rounded-sm border-gray-300 dark:border-gray-600 text-emerald-600 focus:ring-emerald-500"
             />
             <label htmlFor="pension-guarantee" className="text-xs text-gray-600 dark:text-gray-400">
               Include takuueläke (guarantee pension)
@@ -947,7 +947,7 @@ function NumberInput({
           max={max}
           step={step}
           placeholder={placeholder}
-          className="w-full px-2 py-1 text-sm border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+          className="w-full px-2 py-1 text-sm border border-gray-300 dark:border-gray-700 rounded-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
         />
         {onClear && (
           <button

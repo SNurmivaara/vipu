@@ -96,8 +96,8 @@ export function SettleToggle({
         mutation.mutate(!settled);
       }}
       className={cn(
-        "shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
+        "shrink-0 w-4 h-4 rounded-sm border flex items-center justify-center transition-colors",
+        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500",
         "disabled:opacity-50",
         settled
           ? "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"

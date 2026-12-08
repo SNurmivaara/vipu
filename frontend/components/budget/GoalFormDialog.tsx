@@ -136,7 +136,7 @@ export function GoalFormDialog({
                   onChange={(e) =>
                     setValues({ ...values, is_active: e.target.checked })
                   }
-                  className="rounded border-gray-300 dark:border-gray-600"
+                  className="rounded-sm border-gray-300 dark:border-gray-600"
                 />
                 <label
                   htmlFor="is_active"
