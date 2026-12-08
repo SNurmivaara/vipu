@@ -139,6 +139,55 @@ async def test_get_net_worth_carries_the_latest_breakdown(seeded_server):
 
 
 @pytest.mark.anyio
+async def test_net_worth_and_summary_show_the_saved_market_split(
+    seeded, seeded_server, raw
+):
+    """Example figures: +2000 on a tracked category with 500 put in."""
+    category = next(
+        c
+        for c in seeded.list_net_worth_categories()
+        if c["name"] == "Personal Investments"
+    )
+    raw.put(f"/api/networth/categories/{category['id']}", json={"tracks_market": True})
+    latest = seeded.list_net_worth()[0]
+    entries = [
+        {
+            "category_id": e["category_id"],
+            "amount": e["amount"],
+            "contribution": 500 if e["category_id"] == category["id"] else None,
+        }
+        for e in latest["entries"]
+    ]
+    raw.put(f"/api/networth/{latest['id']}", json={"entries": entries})
+    previous = seeded.list_net_worth()[1]
+    moved = next(
+        e["amount"] for e in latest["entries"] if e["category_id"] == category["id"]
+    ) - next(
+        e["amount"] for e in previous["entries"] if e["category_id"] == category["id"]
+    )
+
+    async with Client(seeded_server) as client:
+        result = await call(client, "get_net_worth")
+        summary = await call(client, "get_financial_summary")
+
+    split = result["latest"]
+    assert split["market_change"] == moved - 500
+    assert split["saved_change"] == split["change_from_previous"] - (moved - 500)
+    assert split["contributions_missing"] == []
+    assert "- Change from previous month: " in summary
+    assert f"market +{moved - 500:.2f} €" in summary
+
+
+@pytest.mark.anyio
+async def test_get_net_worth_describes_the_split(server):
+    async with Client(server) as client:
+        tool = await tool_named(client, "get_net_worth")
+    description = tool.description or ""
+    assert "market_change" in description
+    assert "contributions_missing" in description
+
+
+@pytest.mark.anyio
 async def test_get_net_worth_survives_an_empty_history(server):
     async with Client(server) as client:
         result = await call(client, "get_net_worth")

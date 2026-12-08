@@ -444,6 +444,37 @@ def _roadmap_section(lines: list[str], budget: dict, roadmap: dict) -> None:
     lines.append("")
 
 
+def signed_eur(value: object) -> str:
+    """Money with an explicit + on gains."""
+    return f"{'+' if _dec(value) > 0 else ''}{eur(value)}"
+
+
+def _change_split_line(lines: list[str], snapshot: dict) -> None:
+    """The month's change split into money saved and market movement.
+
+    Left out for a first snapshot (nothing to compare with) and when no
+    category tracks the market, where all of the change is saved and the line
+    would only repeat the trend.
+    """
+    if snapshot["market_change"] is None:
+        return
+    tracked = any(e["category"]["tracks_market"] for e in snapshot["entries"])
+    if not tracked and not snapshot["contributions_missing"]:
+        return
+    lines.append(
+        f"- Change from previous month: "
+        f"{signed_eur(snapshot['change_from_previous'])} = saved "
+        f"{signed_eur(snapshot['saved_change'])}, market "
+        f"{signed_eur(snapshot['market_change'])}"
+    )
+    if snapshot["contributions_missing"]:
+        names = ", ".join(snapshot["contributions_missing"])
+        lines.append(
+            f"  Approximate: no contribution recorded for {names}, "
+            "so any money put in there counts as market movement."
+        )
+
+
 def _wealth_section(lines: list[str], snapshots: list[dict], goals: list[dict]) -> None:
     """Net worth, its trend, and the goals measured against it."""
     latest = snapshots[0] if snapshots else None
@@ -461,6 +492,7 @@ def _wealth_section(lines: list[str], snapshots: list[dict], goals: list[dict]) 
             f"- Personal: {eur(latest['personal_wealth'])}, company: "
             f"{eur(latest['company_wealth'])}"
         )
+        _change_split_line(lines, latest)
 
         groups = [(g, a) for g, a in latest["by_group"].items() if a != 0]
         if groups:

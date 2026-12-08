@@ -57,6 +57,17 @@ categories were carried forward, so the ones that were never actually asked \
 about can be named rather than silently vouched for. Set it false to record \
 only the categories given and leave the rest out of the snapshot entirely.
 
+contributions maps category name to the net money put into it during the \
+month: positive for money put in (a purchase, a deposit), negative for money \
+taken out (a sale, a dividend paid out of a company account). Pass it for the \
+categories that track the market, so the result can split change_from_previous \
+into market_change (the categories' value movement net of contributions) and \
+saved_change (the rest). A tracked category without a contribution counts as \
+0 and is listed in contributions_missing, so the split is approximate; ask \
+for those figures rather than presenting it as exact. Contributions are not \
+carried forward. A loan is never market movement: its repayment shows in \
+saved_change.
+
 Upserts by month: recording a month that already has a snapshot replaces its \
 entries.\
 """
@@ -156,13 +167,21 @@ def register(server: MCPServer, client: VipuClient) -> None:
         month: int,
         entries: dict[str, float],
         carry_forward_missing: bool = True,
+        contributions: dict[str, float] | None = None,
     ) -> dict[str, Any]:
         """Record one month's net worth from category names to amounts."""
+        contributions = contributions or {}
         # Resolve every name before writing anything, so a typo in the fifth
         # category does not leave the first four recorded.
-        resolved = resolve.net_worth_categories(client, list(entries))
+        resolved = resolve.net_worth_categories(
+            client, list(entries) + [n for n in contributions if n not in entries]
+        )
         amounts = {
             resolved[name]["id"]: float(amount) for name, amount in entries.items()
+        }
+        money_in = {
+            resolved[name]["id"]: float(amount)
+            for name, amount in contributions.items()
         }
 
         carried: list[str] = []
@@ -177,8 +196,21 @@ def register(server: MCPServer, client: VipuClient) -> None:
                 amounts[entry["category_id"]] = entry["amount"]
                 carried.append(entry["category"]["name"])
 
+        unrecorded = [
+            name for name in contributions if resolved[name]["id"] not in amounts
+        ]
+        if unrecorded:
+            raise ToolError(
+                "contributions name categories with no amount this month: "
+                f"{', '.join(sorted(unrecorded))}. Give their amounts in entries."
+            )
+
         payload = [
-            {"category_id": category_id, "amount": amount}
+            {
+                "category_id": category_id,
+                "amount": amount,
+                "contribution": money_in.get(category_id),
+            }
             for category_id, amount in amounts.items()
         ]
 
@@ -194,6 +226,9 @@ def register(server: MCPServer, client: VipuClient) -> None:
             "net_worth": snapshot["net_worth"],
             "change_from_previous": snapshot["change_from_previous"],
             "change_percent": snapshot["change_percent"],
+            "market_change": snapshot["market_change"],
+            "saved_change": snapshot["saved_change"],
+            "contributions_missing": snapshot["contributions_missing"],
             # Named so the model can say which figures it did not actually ask
             # about rather than vouching for all of them.
             "carried_forward": sorted(carried),

@@ -269,3 +269,23 @@ def test_015_rekeys_liability_terms_from_group_to_category(db):
     for category in terms.values():
         assert float(category["rate_pct"]) == 3.0
         assert category["schedule"] == "fixed"
+
+
+def test_017_existing_rows_track_no_market_and_record_no_contribution(db):
+    db.migrate_through("016_retirement_taxes")
+    db.run("""
+        INSERT INTO networth_groups (id, name, group_type) VALUES
+            (1, 'Investments', 'asset');
+        INSERT INTO networth_categories (id, name, group_id) VALUES
+            (1, 'Funds', 1);
+        INSERT INTO networth_snapshots (id, month, year) VALUES (1, 1, 2024);
+        INSERT INTO networth_entries (snapshot_id, category_id, amount)
+            VALUES (1, 1, 1000);
+    """)
+
+    db.migrate_through("017_networth_market_split")
+
+    assert db.rows("SELECT tracks_market FROM networth_categories") == [(False,)]
+    assert db.rows("SELECT amount, contribution FROM networth_entries") == [
+        (1000, None)
+    ]

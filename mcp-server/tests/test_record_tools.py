@@ -375,6 +375,99 @@ class TestRecordNetWorth:
         assert seeded.get_net_worth_month(2099, 7) is None
 
     @pytest.mark.anyio
+    async def test_contributions_split_market_from_saved(self, client, raw):
+        """Example figures from issue #261: +3500 = +2500 market, +1000 saved."""
+        assets = raw.post(
+            "/api/networth/groups", json={"name": "Assets", "group_type": "asset"}
+        ).json()
+        loans = raw.post(
+            "/api/networth/groups", json={"name": "Loans", "group_type": "liability"}
+        ).json()
+        for name, group, tracks in (
+            ("Funds", assets, True),
+            ("Cash", assets, False),
+            ("Loan", loans, False),
+        ):
+            raw.post(
+                "/api/networth/categories",
+                json={"name": name, "group_id": group["id"], "tracks_market": tracks},
+            )
+
+        async with Client(build_server(client)) as mcp:
+            first = await call(
+                mcp,
+                "record_net_worth",
+                {
+                    "year": 2024,
+                    "month": 1,
+                    "entries": {"Funds": 100000, "Cash": 10000, "Loan": -20000},
+                },
+            )
+            result = await call(
+                mcp,
+                "record_net_worth",
+                {
+                    "year": 2024,
+                    "month": 2,
+                    "entries": {"Funds": 103000, "Cash": 10200, "Loan": -19700},
+                    "contributions": {"funds": 500},
+                },
+            )
+
+        assert first["market_change"] is None
+        assert result["change_from_previous"] == 3500.0
+        assert result["market_change"] == 2500.0
+        assert result["saved_change"] == 1000.0
+        assert result["contributions_missing"] == []
+
+    @pytest.mark.anyio
+    async def test_a_missing_contribution_is_named(self, seeded, seeded_server, raw):
+        """Carried-forward entries carry no contribution, so they are listed."""
+        category = next(
+            c
+            for c in seeded.list_net_worth_categories()
+            if c["name"] == "Personal Investments"
+        )
+        raw.put(
+            f"/api/networth/categories/{category['id']}", json={"tracks_market": True}
+        )
+        latest = seeded.list_net_worth()[0]
+        year, month = (
+            (latest["year"] + 1, 1)
+            if latest["month"] == 12
+            else (latest["year"], latest["month"] + 1)
+        )
+
+        async with Client(seeded_server) as client:
+            result = await call(
+                client,
+                "record_net_worth",
+                {"year": year, "month": month, "entries": {"Checking": 5000}},
+            )
+
+        assert result["contributions_missing"] == ["Personal Investments"]
+        assert result["market_change"] == 0.0
+
+    @pytest.mark.anyio
+    async def test_a_contribution_without_an_amount_writes_nothing(
+        self, seeded, seeded_server
+    ):
+        async with Client(seeded_server) as client:
+            message = await call_error(
+                client,
+                "record_net_worth",
+                {
+                    "year": 2099,
+                    "month": 8,
+                    "entries": {"Checking": 1},
+                    "contributions": {"Crypto": 100},
+                    "carry_forward_missing": False,
+                },
+            )
+        assert "no amount this month: Crypto" in message
+        assert seeded.get_net_worth_month(2099, 8) is None
+
+    @pytest.mark.anyio
     async def test_the_sign_convention_is_in_the_description(self, server):
         async with Client(server) as client:
             tool = await tool_named(client, "record_net_worth")

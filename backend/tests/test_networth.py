@@ -1771,3 +1771,312 @@ class TestSnapshotChangePercent:
         # +1000 on a 10000 base -> 10%
         assert response.json["change_from_previous"] == 1000.0
         assert response.json["change_percent"] == 10.0
+
+
+# =============================================================================
+# Market / Saved Split Tests (issue #261)
+# =============================================================================
+
+
+@pytest.fixture
+def split_categories(client):
+    """Investments carry market risk; cash and a loan do not."""
+    assets = client.post(
+        "/api/networth/groups", json={"name": "Assets", "group_type": "asset"}
+    ).json
+    loans = client.post(
+        "/api/networth/groups", json={"name": "Loans", "group_type": "liability"}
+    ).json
+
+    def category(name, group, tracks_market=False):
+        return client.post(
+            "/api/networth/categories",
+            json={
+                "name": name,
+                "group_id": group["id"],
+                "tracks_market": tracks_market,
+            },
+        ).json
+
+    return {
+        "Investments": category("Investments", assets, tracks_market=True),
+        "Cash": category("Cash", assets),
+        "Loan": category("Loan", loans),
+    }
+
+
+def _snapshot(client, year, month, entries):
+    """POST a snapshot from (category, amount[, contribution]) tuples."""
+    payload = []
+    for category, amount, *rest in entries:
+        entry = {"category_id": category["id"], "amount": amount}
+        if rest:
+            entry["contribution"] = rest[0]
+        payload.append(entry)
+    response = client.post(
+        "/api/networth", json={"year": year, "month": month, "entries": payload}
+    )
+    assert response.status_code == 201, response.json
+    return response.json
+
+
+class TestTracksMarketCategory:
+    """Categories carry a tracks_market flag, false by default."""
+
+    def test_defaults_to_false(self, client, asset_group):
+        response = client.post(
+            "/api/networth/categories",
+            json={"name": "Checking", "group_id": asset_group["id"]},
+        )
+        assert response.status_code == 201
+        assert response.json["tracks_market"] is False
+
+    def test_create_and_update(self, client, asset_group):
+        created = client.post(
+            "/api/networth/categories",
+            json={
+                "name": "Funds",
+                "group_id": asset_group["id"],
+                "tracks_market": True,
+            },
+        ).json
+        assert created["tracks_market"] is True
+
+        updated = client.put(
+            f"/api/networth/categories/{created['id']}",
+            json={"tracks_market": False},
+        ).json
+        assert updated["tracks_market"] is False
+
+        listed = client.get("/api/networth/categories").json
+        assert listed[0]["tracks_market"] is False
+
+
+class TestMarketSavedSplit:
+    """market_change and saved_change split change_from_previous."""
+
+    def test_issue_example(self, client, split_categories):
+        """+3500 total: +2500 market, +1000 saved (500 + 200 + 300)."""
+        cats = split_categories
+        _snapshot(
+            client,
+            2024,
+            1,
+            [
+                (cats["Investments"], 100000),
+                (cats["Cash"], 10000),
+                (cats["Loan"], -20000),
+            ],
+        )
+        data = _snapshot(
+            client,
+            2024,
+            2,
+            [
+                (cats["Investments"], 103000, 500),
+                (cats["Cash"], 10200),
+                (cats["Loan"], -19700),
+            ],
+        )
+
+        assert data["change_from_previous"] == 3500.0
+        assert data["market_change"] == 2500.0
+        assert data["saved_change"] == 1000.0
+        assert data["contributions_missing"] == []
+
+        by_category = {e["category"]["name"]: e for e in data["entries"]}
+        assert by_category["Investments"]["contribution"] == 500.0
+        assert by_category["Cash"]["contribution"] is None
+
+    def test_first_snapshot_reports_null(self, client, split_categories):
+        cats = split_categories
+        data = _snapshot(client, 2024, 1, [(cats["Investments"], 100000, 1000)])
+        assert data["market_change"] is None
+        assert data["saved_change"] is None
+        assert data["contributions_missing"] == []
+
+    def test_gap_month_reports_null(self, client, split_categories):
+        """Like change_from_previous, the split compares with the month before."""
+        cats = split_categories
+        _snapshot(client, 2024, 1, [(cats["Investments"], 100000)])
+        data = _snapshot(client, 2024, 3, [(cats["Investments"], 105000)])
+        assert data["change_from_previous"] == 0.0
+        assert data["market_change"] is None
+        assert data["saved_change"] is None
+
+    def test_null_contribution_is_zero_and_listed(self, client, split_categories):
+        cats = split_categories
+        _snapshot(client, 2024, 1, [(cats["Investments"], 100000)])
+        data = _snapshot(client, 2024, 2, [(cats["Investments"], 103000)])
+        assert data["market_change"] == 3000.0
+        assert data["saved_change"] == 0.0
+        assert data["contributions_missing"] == ["Investments"]
+
+    def test_zero_contribution_is_not_missing(self, client, split_categories):
+        cats = split_categories
+        _snapshot(client, 2024, 1, [(cats["Investments"], 100000)])
+        data = _snapshot(client, 2024, 2, [(cats["Investments"], 99000, 0)])
+        assert data["market_change"] == -1000.0
+        assert data["saved_change"] == 0.0
+        assert data["contributions_missing"] == []
+
+    def test_negative_contribution_is_money_taken_out(self, client, split_categories):
+        """A 2000 sale moved to cash: market +1000, nothing saved overall."""
+        cats = split_categories
+        _snapshot(
+            client, 2024, 1, [(cats["Investments"], 100000), (cats["Cash"], 5000)]
+        )
+        data = _snapshot(
+            client,
+            2024,
+            2,
+            [(cats["Investments"], 99000, -2000), (cats["Cash"], 7000)],
+        )
+        assert data["change_from_previous"] == 1000.0
+        assert data["market_change"] == 1000.0
+        assert data["saved_change"] == 0.0
+
+    def test_new_category_uses_zero_previous(self, client, split_categories):
+        cats = split_categories
+        _snapshot(client, 2024, 1, [(cats["Cash"], 10000)])
+        data = _snapshot(
+            client,
+            2024,
+            2,
+            [(cats["Cash"], 5000), (cats["Investments"], 5100, 5000)],
+        )
+        assert data["change_from_previous"] == 100.0
+        assert data["market_change"] == 100.0
+        assert data["saved_change"] == 0.0
+
+    def test_category_dropped_from_snapshot_counts_as_zero(
+        self, client, split_categories
+    ):
+        """No entry this month means 0 now, with an unknown contribution."""
+        cats = split_categories
+        _snapshot(client, 2024, 1, [(cats["Investments"], 1000), (cats["Cash"], 1000)])
+        data = _snapshot(client, 2024, 2, [(cats["Cash"], 1000)])
+        assert data["change_from_previous"] == -1000.0
+        assert data["market_change"] == -1000.0
+        assert data["saved_change"] == 0.0
+        assert data["contributions_missing"] == ["Investments"]
+
+    def test_loan_repayment_is_saved_not_market(self, client, split_categories):
+        cats = split_categories
+        _snapshot(client, 2024, 1, [(cats["Loan"], -20000), (cats["Cash"], 5000)])
+        data = _snapshot(
+            client, 2024, 2, [(cats["Loan"], -19700), (cats["Cash"], 5000)]
+        )
+        assert data["total_liabilities"] == -19700.0
+        assert data["change_from_previous"] == 300.0
+        assert data["market_change"] == 0.0
+        assert data["saved_change"] == 300.0
+
+    def test_update_replaces_contributions(self, client, split_categories):
+        cats = split_categories
+        _snapshot(client, 2024, 1, [(cats["Investments"], 100000)])
+        created = _snapshot(client, 2024, 2, [(cats["Investments"], 103000)])
+        response = client.put(
+            f"/api/networth/{created['id']}",
+            json={
+                "entries": [
+                    {
+                        "category_id": cats["Investments"]["id"],
+                        "amount": 103000,
+                        "contribution": 500,
+                    }
+                ]
+            },
+        )
+        assert response.status_code == 200
+        assert response.json["market_change"] == 2500.0
+        assert response.json["saved_change"] == 500.0
+        assert response.json["contributions_missing"] == []
+
+    def test_split_follows_edits_to_previous_month(self, client, split_categories):
+        cats = split_categories
+        first = _snapshot(client, 2024, 1, [(cats["Investments"], 100000)])
+        _snapshot(client, 2024, 2, [(cats["Investments"], 103000, 500)])
+        client.put(
+            f"/api/networth/{first['id']}",
+            json={
+                "entries": [
+                    {"category_id": cats["Investments"]["id"], "amount": 101000}
+                ]
+            },
+        )
+        data = client.get("/api/networth/2024/2").json
+        assert data["change_from_previous"] == 2000.0
+        assert data["market_change"] == 1500.0
+        assert data["saved_change"] == 500.0
+
+    def test_list_includes_split(self, client, split_categories):
+        cats = split_categories
+        _snapshot(client, 2024, 1, [(cats["Investments"], 100000)])
+        _snapshot(client, 2024, 2, [(cats["Investments"], 103000, 500)])
+        listed = client.get("/api/networth").json
+        assert [s["market_change"] for s in listed] == [2500.0, None]
+        assert [s["saved_change"] for s in listed] == [500.0, None]
+
+    def test_invalid_contribution_rejected(self, client, split_categories):
+        cats = split_categories
+        for bad in ("lots", True, "Infinity"):
+            response = client.post(
+                "/api/networth",
+                json={
+                    "year": 2024,
+                    "month": 1,
+                    "entries": [
+                        {
+                            "category_id": cats["Investments"]["id"],
+                            "amount": 1,
+                            "contribution": bad,
+                        }
+                    ],
+                },
+            )
+            assert response.status_code == 400
+            assert "contribution" in response.json["error"]
+
+    def test_snapshots_without_contributions_keep_their_fields(
+        self, client, seeded_categories
+    ):
+        """No tracked categories: every existing field as before, all of it saved."""
+        cats = seeded_categories
+        client.post(
+            "/api/networth",
+            json={
+                "month": 1,
+                "year": 2024,
+                "entries": [
+                    {"category_id": cats["Checking"]["id"], "amount": 10000},
+                    {"category_id": cats["Student Loan"]["id"], "amount": -5000},
+                ],
+            },
+        )
+        data = client.post(
+            "/api/networth",
+            json={
+                "month": 2,
+                "year": 2024,
+                "entries": [
+                    {"category_id": cats["Checking"]["id"], "amount": 11000},
+                    {"category_id": cats["Student Loan"]["id"], "amount": -4500},
+                ],
+            },
+        ).json
+
+        assert data["total_assets"] == 11000.0
+        assert data["total_liabilities"] == -4500.0
+        assert data["net_worth"] == 6500.0
+        assert data["change_from_previous"] == 1500.0
+        assert data["change_percent"] == 30.0
+        assert data["personal_wealth"] == 6500.0
+        assert data["company_wealth"] == 0.0
+        assert data["by_group"] == {"Cash": 11000.0}
+        assert data["liabilities_by_group"] == {"Loans": 4500.0}
+        assert data["entries"][0]["contribution"] is None
+        assert data["entries"][0]["category"]["tracks_market"] is False
+        assert data["market_change"] == 0.0
+        assert data["saved_change"] == 1500.0
+        assert data["contributions_missing"] == []
