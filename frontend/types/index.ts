@@ -73,6 +73,8 @@ export interface BudgetSettings {
   tax_percentage: number;
   updated_at: string;
   payday_day: number;
+  /** A payday or pay falling on a weekend lands on the Friday before */
+  shift_weekend_paydays: boolean;
 }
 
 /**
@@ -208,7 +210,10 @@ export type AccountFormData = Omit<Account, "id" | "updated_at">;
 export type IncomeFormData = Omit<IncomeItem, "id" | keyof OccurrenceOverrides>;
 export type DeductionFormData = IncomeFormData;
 export type ExpenseFormData = Omit<ExpenseItem, "id" | keyof OccurrenceOverrides>;
-export type SettingsFormData = Pick<BudgetSettings, "tax_percentage" | "payday_day">;
+export type SettingsFormData = Pick<
+  BudgetSettings,
+  "tax_percentage" | "payday_day" | "shift_weekend_paydays"
+>;
 
 // Net Worth types
 export type GroupType = "asset" | "liability";

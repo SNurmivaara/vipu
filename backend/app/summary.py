@@ -238,6 +238,12 @@ def _budget_section(
         "and bills dated on a payday belong to the period that payday opens. "
         "Individual income and expense items land on their own days, which need "
         "not be the payday."
+        + (
+            " A payday or pay falling on a Saturday or Sunday moves to the Friday "
+            "before; bills keep their dates."
+            if settings.get("shift_weekend_paydays")
+            else ""
+        )
     )
     lines.append("")
 

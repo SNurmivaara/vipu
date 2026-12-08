@@ -12,7 +12,7 @@ from app.deadline_calc import (
     needs_anchor,
 )
 from app.models import IncomeItem
-from app.routes.budget import configured_payday_day
+from app.routes.budget import configured_payday_day, configured_shift_weekend
 from app.validation import (
     MAX_NAME_LENGTH,
     parse_amount,
@@ -228,12 +228,14 @@ def set_income_occurrence(income_id: int) -> Response | tuple[Response, int]:
 
     today = date.today()
     payday_day = configured_payday_day(session)
+    shift = configured_shift_weekend(session)
     applied = apply_occurrence_override(
         item,
         occurrence,
         bool(data["settled"]),
-        income_window_start(today, payday_day),
-        get_previous_payday(today, payday_day),
+        income_window_start(today, payday_day, shift),
+        get_previous_payday(today, payday_day, shift),
+        shift,
     )
     if not applied:
         return (

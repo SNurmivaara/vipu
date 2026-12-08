@@ -361,6 +361,17 @@ MIGRATIONS: list[dict] = [
                 ADD COLUMN IF NOT EXISTS contribution NUMERIC(12,2);
         """,
     },
+    {
+        "id": "018_shift_weekend_paydays",
+        "name": "Add shift_weekend_paydays to budget_settings",
+        # Opt-in: off by default, so no existing payday moves until the user
+        # turns it on.
+        "sql": """
+            ALTER TABLE budget_settings
+                ADD COLUMN IF NOT EXISTS shift_weekend_paydays
+                BOOLEAN NOT NULL DEFAULT FALSE;
+        """,
+    },
 ]
 
 

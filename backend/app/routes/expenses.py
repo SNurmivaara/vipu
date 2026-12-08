@@ -12,7 +12,7 @@ from app.deadline_calc import (
     needs_anchor,
 )
 from app.models import ExpenseItem
-from app.routes.budget import configured_payday_day
+from app.routes.budget import configured_payday_day, configured_shift_weekend
 from app.validation import (
     MAX_NAME_LENGTH,
     parse_amount,
@@ -218,7 +218,9 @@ def set_expense_occurrence(expense_id: int) -> Response | tuple[Response, int]:
         occurrence,
         bool(data["settled"]),
         expense_window_start(today),
-        get_previous_payday(today, configured_payday_day(session)),
+        get_previous_payday(
+            today, configured_payday_day(session), configured_shift_weekend(session)
+        ),
     )
     if not applied:
         return (

@@ -386,6 +386,25 @@ class TestUpdateBudgetSettings:
         )
 
     @pytest.mark.anyio
+    async def test_shift_weekend_paydays_round_trips(self, seeded, seeded_server):
+        assert seeded.get_budget()["settings"]["shift_weekend_paydays"] is False
+
+        async with Client(seeded_server) as client:
+            result = await call(
+                client, "update_budget_settings", {"shift_weekend_paydays": True}
+            )
+
+        assert result["changed"] == ["shift_weekend_paydays"]
+        assert result["settings"]["shift_weekend_paydays"] is True
+        assert seeded.get_budget()["settings"]["shift_weekend_paydays"] is True
+
+        async with Client(seeded_server) as client:
+            result = await call(
+                client, "update_budget_settings", {"shift_weekend_paydays": False}
+            )
+        assert result["settings"]["shift_weekend_paydays"] is False
+
+    @pytest.mark.anyio
     async def test_an_invalid_payday_is_refused_with_the_reason(self, seeded_server):
         async with Client(seeded_server) as client:
             message = await call_error(

@@ -7,7 +7,7 @@ from flask import Response, jsonify, request
 from sqlalchemy.orm import Session as SQLAlchemySession
 
 from app import get_session
-from app.deadline_calc import normalize_day
+from app.deadline_calc import get_previous_payday
 from app.models import (
     Account,
     BudgetBalanceEntry,
@@ -22,25 +22,23 @@ register_validation(bp)
 MAX_PAGE_SIZE = 200
 
 
-def _get_pay_period_start(d: date, payday_day: int) -> date:
+def _get_pay_period_start(d: date, payday_day: int, shift_weekend: bool) -> date:
     """Get the start date of the pay period containing date `d`.
 
-    The pay period starts on payday_day (inclusive) and runs until the
-    day before the next payday_day.  A snapshot on payday_day belongs
-    to the NEW period that starts that day.
+    The pay period starts on payday (inclusive) and runs until the day
+    before the next payday.  A snapshot on payday belongs to the NEW
+    period that starts that day.  With shift_weekend, a payday falling on
+    a weekend is the Friday before, when the pay actually lands.
     """
-    actual_day = normalize_day(payday_day, d.year, d.month)
-    if d.day >= actual_day:
-        # On or after payday this month → period started this month
-        return date(d.year, d.month, actual_day)
-    else:
-        # Before payday → period started last month
-        if d.month == 1:
-            prev_month, prev_year = 12, d.year - 1
-        else:
-            prev_month, prev_year = d.month - 1, d.year
-        actual_prev_day = normalize_day(payday_day, prev_year, prev_month)
-        return date(prev_year, prev_month, actual_prev_day)
+    return get_previous_payday(d, payday_day, shift_weekend)
+
+
+def _pay_schedule(session: SQLAlchemySession) -> tuple[int, bool]:
+    """Configured payday day and weekend shift, with the usual fallbacks."""
+    settings = session.query(BudgetSettings).first()
+    if settings is None:
+        return 25, False
+    return settings.payday_day, settings.shift_weekend_paydays
 
 
 def _compare_entries(
@@ -144,10 +142,9 @@ def _compute_pay_period_fields(
     session: SQLAlchemySession, snap: BudgetSnapshot
 ) -> dict:
     """Compute the pay period and comparable change fields for one snapshot."""
-    settings = session.query(BudgetSettings).first()
-    payday_day = settings.payday_day if settings else 25
+    payday_day, shift_weekend = _pay_schedule(session)
 
-    period_start = _get_pay_period_start(snap.date, payday_day)
+    period_start = _get_pay_period_start(snap.date, payday_day, shift_weekend)
 
     # Find the last snapshot before this pay period as baseline
     baseline = (
@@ -317,8 +314,7 @@ def list_budget_snapshot_dicts(
 
     Returns the serialized page and the total number of snapshots.
     """
-    settings = session.query(BudgetSettings).first()
-    payday_day = settings.payday_day if settings else 25
+    payday_day, shift_weekend = _pay_schedule(session)
 
     total = session.query(BudgetSnapshot).count()
 
@@ -336,7 +332,7 @@ def list_budget_snapshot_dicts(
     # To compute pay_period_change we need the last snapshot before the
     # oldest pay period on this page as a potential baseline.
     oldest_date = snapshots[-1].date
-    oldest_period_start = _get_pay_period_start(oldest_date, payday_day)
+    oldest_period_start = _get_pay_period_start(oldest_date, payday_day, shift_weekend)
 
     baseline_snap = (
         session.query(BudgetSnapshot)
@@ -362,7 +358,7 @@ def list_budget_snapshot_dicts(
     period_baseline: BudgetSnapshot | None = None
 
     for snap in reversed(snapshots):
-        period_start = _get_pay_period_start(snap.date, payday_day)
+        period_start = _get_pay_period_start(snap.date, payday_day, shift_weekend)
 
         if period_start != current_period:
             # Entering a new pay period — baseline is the last snapshot

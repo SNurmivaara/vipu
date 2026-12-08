@@ -27,32 +27,61 @@ def normalize_day(day: int, year: int, month: int) -> int:
     return min(day, last_day)
 
 
-def get_next_payday(today: date, payday_day: int) -> date:
+def preceding_weekday(d: date) -> date:
+    """d itself, or the Friday before it when d falls on a weekend."""
+    weekday = d.weekday()
+    if weekday >= 5:
+        return d - timedelta(days=weekday - 4)
+    return d
+
+
+def _payday_in_month(
+    year: int, month: int, payday_day: int, shift_weekend: bool
+) -> date:
+    """The payday belonging to a month.
+
+    payday_day is normalized to the month first, then moved to the preceding
+    Friday when shift_weekend is set and it falls on a weekend. The shifted
+    date can land in the previous month.
+    """
+    payday = date(year, month, normalize_day(payday_day, year, month))
+    return preceding_weekday(payday) if shift_weekend else payday
+
+
+def _paydays_around(today: date, payday_day: int, shift_weekend: bool) -> list[date]:
+    """Paydays of the months from the one before today's to two after, in order.
+
+    A shifted payday is at most two days early, so the list always holds the
+    paydays either side of today.
+    """
+    month_index = today.year * 12 + today.month - 1
+    return [
+        _payday_in_month(index // 12, index % 12 + 1, payday_day, shift_weekend)
+        for index in range(month_index - 1, month_index + 3)
+    ]
+
+
+def get_next_payday(today: date, payday_day: int, shift_weekend: bool = False) -> date:
     """Calculate next payday from today.
 
     Args:
         today: Current date
         payday_day: Day of month for payday (1-31)
+        shift_weekend: Move a payday falling on a weekend to the Friday before
 
     Returns:
         Next payday date (uses last day of month if payday_day > days in month)
     """
-    normalized_day = normalize_day(payday_day, today.year, today.month)
-
-    if today.day < normalized_day:
-        # Payday is later this month
-        return date(today.year, today.month, normalized_day)
-    else:
-        # Payday is next month
-        if today.month == 12:
-            next_month, next_year = 1, today.year + 1
-        else:
-            next_month, next_year = today.month + 1, today.year
-        normalized_day = normalize_day(payday_day, next_year, next_month)
-        return date(next_year, next_month, normalized_day)
+    return next(
+        payday
+        for payday in _paydays_around(today, payday_day, shift_weekend)
+        if payday > today
+    )
 
 
-def get_previous_payday(today: date, payday_day: int) -> date:
+def get_previous_payday(
+    today: date, payday_day: int, shift_weekend: bool = False
+) -> date:
     """Calculate the payday that opened the pay period containing today.
 
     On payday itself the period is considered to start today, mirroring
@@ -61,33 +90,35 @@ def get_previous_payday(today: date, payday_day: int) -> date:
     Args:
         today: Current date
         payday_day: Day of month for payday (1-31)
+        shift_weekend: Move a payday falling on a weekend to the Friday before
 
     Returns:
         The most recent payday at or before today
     """
-    normalized_day = normalize_day(payday_day, today.year, today.month)
-
-    if today.day >= normalized_day:
-        return date(today.year, today.month, normalized_day)
-
-    if today.month == 1:
-        prev_month, prev_year = 12, today.year - 1
-    else:
-        prev_month, prev_year = today.month - 1, today.year
-    normalized_day = normalize_day(payday_day, prev_year, prev_month)
-    return date(prev_year, prev_month, normalized_day)
+    return [
+        payday
+        for payday in _paydays_around(today, payday_day, shift_weekend)
+        if payday <= today
+    ][-1]
 
 
-def get_payday_after(payday: date, payday_day: int) -> date:
+def get_payday_after(
+    payday: date, payday_day: int, shift_weekend: bool = False
+) -> date:
     """Calculate the payday following a given payday.
 
     Args:
         payday: A payday date
         payday_day: Day of month for payday (1-31)
+        shift_weekend: Move a payday falling on a weekend to the Friday before
 
     Returns:
         The next payday after the given payday
     """
+    if shift_weekend:
+        # A shifted payday can sit in the month before its own, so step from
+        # the date itself rather than from its month.
+        return get_next_payday(payday, payday_day, shift_weekend)
     if payday.month == 12:
         next_month, next_year = 1, payday.year + 1
     else:
@@ -288,42 +319,63 @@ def expense_window_start(today: date) -> date:
     return today + timedelta(days=1)
 
 
-def income_window_start(today: date, payday_day: int | None) -> date:
+def income_window_start(
+    today: date, payday_day: int | None, shift_weekend: bool = False
+) -> date:
     """First day from which income still counts as on its way.
 
     Unlike a bill, pay dated today is not assumed to have landed — except on
     payday itself, when it is taken to be in the balance already.
     """
     if payday_day is not None:
-        normalized = normalize_day(payday_day, today.year, today.month)
-        if today.day == normalized:
+        if get_previous_payday(today, payday_day, shift_weekend) == today:
             return today + timedelta(days=1)
     return today
 
 
 def get_item_occurrences(
-    item: "ExpenseItem | IncomeItem", window_start: date, window_end: date
+    item: "ExpenseItem | IncomeItem",
+    window_start: date,
+    window_end: date,
+    shift_weekend: bool = False,
 ) -> list[date]:
     """Dates the item is scheduled to occur in [window_start, window_end).
 
     The raw schedule: settled/pending overrides are not applied here, since the
     display lists need the occurrence itself in order to show its state.
+
+    shift_weekend moves an occurrence falling on a weekend to the Friday before,
+    as an employer pays on the preceding banking day. Callers pass it for income
+    only; bills keep their own dates.
     """
-    return get_occurrences_in_window(
-        due_day=item.due_day,
-        frequency_value=item.frequency_value,
-        frequency_unit=item.frequency_unit,
-        start_date=item.start_date,
-        end_date=item.end_date,
-        is_ephemeral=item.is_ephemeral,
-        archived_at=item.archived_at,
-        window_start=window_start,
-        window_end=window_end,
-    )
+
+    def scheduled(end: date) -> list[date]:
+        return get_occurrences_in_window(
+            due_day=item.due_day,
+            frequency_value=item.frequency_value,
+            frequency_unit=item.frequency_unit,
+            start_date=item.start_date,
+            end_date=item.end_date,
+            is_ephemeral=item.is_ephemeral,
+            archived_at=item.archived_at,
+            window_start=window_start,
+            window_end=end,
+        )
+
+    if not shift_weekend:
+        return scheduled(window_end)
+
+    # A shifted date is at most two days early, so an occurrence scheduled just
+    # past the window can move into it, and one at its very start out of it.
+    shifted = (preceding_weekday(o) for o in scheduled(window_end + timedelta(2)))
+    return [o for o in shifted if window_start <= o < window_end]
 
 
 def get_next_occurrence(
-    item: "ExpenseItem | IncomeItem", settled_before: date, period_start: date
+    item: "ExpenseItem | IncomeItem",
+    settled_before: date,
+    period_start: date,
+    shift_weekend: bool = False,
 ) -> date | None:
     """The item's first occurrence still ahead of us, or None if it has none.
 
@@ -340,15 +392,21 @@ def get_next_occurrence(
         item,
         period_start,
         period_start + timedelta(days=OCCURRENCE_HORIZON_DAYS),
+        shift_weekend,
     )
     return next((o for o in occurrences if o >= settled_before), None)
 
 
 def get_latest_due_occurrence(
-    item: "ExpenseItem | IncomeItem", settled_before: date, period_start: date
+    item: "ExpenseItem | IncomeItem",
+    settled_before: date,
+    period_start: date,
+    shift_weekend: bool = False,
 ) -> date | None:
     """The item's most recent occurrence already behind us this pay period."""
-    occurrences = get_item_occurrences(item, period_start, settled_before)
+    occurrences = get_item_occurrences(
+        item, period_start, settled_before, shift_weekend
+    )
     return occurrences[-1] if occurrences else None
 
 
@@ -370,7 +428,10 @@ def is_occurrence_settled(
 
 
 def get_checkpoint_occurrence(
-    item: "ExpenseItem | IncomeItem", settled_before: date, period_start: date
+    item: "ExpenseItem | IncomeItem",
+    settled_before: date,
+    period_start: date,
+    shift_weekend: bool = False,
 ) -> date | None:
     """The single occurrence whose settled state is currently in question.
 
@@ -385,8 +446,10 @@ def get_checkpoint_occurrence(
     if item.settled_occurrence is not None:
         return item.settled_occurrence
 
-    upcoming = get_next_occurrence(item, settled_before, period_start)
-    latest = get_latest_due_occurrence(item, settled_before, period_start)
+    upcoming = get_next_occurrence(item, settled_before, period_start, shift_weekend)
+    latest = get_latest_due_occurrence(
+        item, settled_before, period_start, shift_weekend
+    )
 
     if latest is None:
         return upcoming
@@ -403,6 +466,7 @@ def apply_occurrence_override(
     settled: bool,
     settled_before: date,
     period_start: date,
+    shift_weekend: bool = False,
 ) -> bool:
     """Record whether the money for one occurrence has moved yet.
 
@@ -414,11 +478,15 @@ def apply_occurrence_override(
 
     Returns False if the date is neither of those, leaving the item unchanged.
     """
-    if occurrence == get_next_occurrence(item, settled_before, period_start):
+    if occurrence == get_next_occurrence(
+        item, settled_before, period_start, shift_weekend
+    ):
         item.settled_occurrence = occurrence if settled else None
         return True
 
-    if occurrence == get_latest_due_occurrence(item, settled_before, period_start):
+    if occurrence == get_latest_due_occurrence(
+        item, settled_before, period_start, shift_weekend
+    ):
         item.pending_occurrence = None if settled else occurrence
         # An occurrence that has come due no longer needs a settled mark: the
         # default assumption already says its money has moved.
@@ -435,6 +503,7 @@ def income_movements(
     window_end: date,
     default_tax_pct: Decimal,
     include_pending: bool = False,
+    shift_weekend: bool = False,
 ) -> list["CashMovement"]:
     """Each pay occurrence landing in the window, on the day it lands.
 
@@ -443,11 +512,15 @@ def income_movements(
 
     Pay ticked off as received early stays in, flagged settled_early: it is
     still its own period's money, it just reached the balance ahead of its day.
+
+    shift_weekend lands pay due on a weekend on the Friday before.
     """
     movements: list[CashMovement] = []
 
     for item in income_items:
-        occurrences = get_item_occurrences(item, window_start, window_end)
+        occurrences = get_item_occurrences(
+            item, window_start, window_end, shift_weekend
+        )
 
         # A payment marked "not received yet" sits before the window (its day has
         # passed), so it is added back rather than filtered in. It is dated to the
@@ -708,6 +781,7 @@ def calculate_period_flow(
     start: date,
     end: date,
     whole: bool = False,
+    shift_weekend: bool = False,
 ) -> PeriodFlow:
     """Money in and out over [start, end), by category.
 
@@ -724,6 +798,9 @@ def calculate_period_flow(
     including the pay and bills that have already moved this morning. Only for
     a caller that does not start from the account balance, which would
     otherwise lose them altogether.
+
+    shift_weekend moves paydays and pay falling on a weekend to the Friday
+    before (BudgetSettings.shift_weekend_paydays); bills keep their dates.
     """
     is_current = start == today and not whole
 
@@ -731,7 +808,9 @@ def calculate_period_flow(
     # falls after today; a later period owes everything in it. Pay counts as
     # landed on payday itself (see income_window_start).
     expense_start = expense_window_start(today) if is_current else start
-    income_start = income_window_start(today, payday_day) if is_current else start
+    income_start = (
+        income_window_start(today, payday_day, shift_weekend) if is_current else start
+    )
 
     movements = [
         *income_movements(
@@ -740,6 +819,7 @@ def calculate_period_flow(
             end,
             default_tax_pct,
             include_pending=is_current,
+            shift_weekend=shift_weekend,
         ),
         *expense_movements(
             expense_items, expense_start, end, include_pending=is_current

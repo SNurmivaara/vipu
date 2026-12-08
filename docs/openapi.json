@@ -350,7 +350,7 @@
           "Settings"
         ],
         "summary": "Update budget settings.",
-        "description": "Accepts tax_percentage (0-100) and payday_day (1-31)."
+        "description": "Accepts tax_percentage (0-100), payday_day (1-31) and shift_weekend_paydays\n(boolean: move a payday falling on a weekend to the Friday before)."
       }
     },
     "/api/networth": {
