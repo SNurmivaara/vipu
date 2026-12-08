@@ -32,7 +32,8 @@ def get_settings() -> Response:
 def update_settings() -> Response | tuple[Response, int]:
     """Update budget settings.
 
-    Accepts tax_percentage (0-100) and payday_day (1-31).
+    Accepts tax_percentage (0-100), payday_day (1-31) and shift_weekend_paydays
+    (boolean: move a payday falling on a weekend to the Friday before).
     """
     session = get_session()
     data = request.get_json()
@@ -53,6 +54,12 @@ def update_settings() -> Response | tuple[Response, int]:
         if not isinstance(payday_day, int) or payday_day < 1 or payday_day > 31:
             return jsonify({"error": "payday_day must be between 1 and 31"}), 400
         settings.payday_day = payday_day
+
+    if "shift_weekend_paydays" in data:
+        shift = data["shift_weekend_paydays"]
+        if not isinstance(shift, bool):
+            return jsonify({"error": "shift_weekend_paydays must be a boolean"}), 400
+        settings.shift_weekend_paydays = shift
 
     session.commit()
     return jsonify(settings.to_dict())

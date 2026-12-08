@@ -321,7 +321,7 @@ def _roadmap_current_value(goal: Goal, shares: dict[int, Decimal]) -> Decimal:
 
 
 def _make_period_flow(
-    session: Session, today: date, payday_day: int
+    session: Session, today: date, payday_day: int, shift_weekend: bool = False
 ) -> Callable[..., PeriodFlow]:
     """Build "what happens in [start, end)" for the projection.
 
@@ -349,6 +349,7 @@ def _make_period_flow(
             start,
             end,
             whole=whole,
+            shift_weekend=shift_weekend,
         )
 
     return period_flow
@@ -361,6 +362,7 @@ def _project_completions(
     period_flow: Callable[..., PeriodFlow],
     today: date,
     payday_day: int,
+    shift_weekend: bool = False,
 ) -> list[date | None]:
     """Completion date for each unfinished step, walking payday to payday.
 
@@ -402,11 +404,11 @@ def _project_completions(
     settle(today)
 
     previous = today
-    boundary = get_next_payday(today, payday_day)
+    boundary = get_next_payday(today, payday_day, shift_weekend)
     # On payday itself the first window is a whole period already, so all of it
     # is the plan's to bank, even the pay and bills that moved this morning:
     # the opening balance they are already in is not credited to the plan.
-    whole = get_previous_payday(today, payday_day) == today
+    whole = get_previous_payday(today, payday_day, shift_weekend) == today
 
     # TODO: a period's money is banked in a lump on the payday that closes it,
     # so a one-off dated inside the period lands late — an 8 575 € dividend on
@@ -423,7 +425,7 @@ def _project_completions(
         whole = False
         settle(boundary)
         previous = boundary
-        boundary = get_payday_after(boundary, payday_day)
+        boundary = get_payday_after(boundary, payday_day, shift_weekend)
 
     return completions
 
@@ -448,6 +450,7 @@ def build_roadmap(session: Session, today: date) -> dict:
 
     settings = session.query(BudgetSettings).first()
     payday_day = settings.payday_day if settings else 25
+    shift_weekend = settings.shift_weekend_paydays if settings else False
 
     # Where the plan actually starts from, rather than an implied clean zero.
     #
@@ -491,9 +494,10 @@ def build_roadmap(session: Session, today: date) -> dict:
         unfinished,
         surplus,
         opening_balance,
-        _make_period_flow(session, today, payday_day),
+        _make_period_flow(session, today, payday_day, shift_weekend),
         today,
         payday_day,
+        shift_weekend,
     )
 
     projection = iter(projected)

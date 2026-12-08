@@ -120,6 +120,12 @@ def configured_payday_day(session: Session) -> int:
     return settings.payday_day if settings else 25
 
 
+def configured_shift_weekend(session: Session) -> bool:
+    """Whether paydays and pay due on a weekend move to the Friday before."""
+    settings = session.query(BudgetSettings).first()
+    return settings.shift_weekend_paydays if settings else False
+
+
 def compute_budget_totals(session: Session) -> dict[str, Decimal]:
     """Compute headline budget totals from active (non-archived) items.
 
@@ -200,6 +206,7 @@ def clear_stale_overrides(
     today: date,
     settled_before: date,
     period_start: date,
+    shift_weekend: bool = False,
 ) -> None:
     """Drop occurrence overrides that no longer describe anything.
 
@@ -216,7 +223,7 @@ def clear_stale_overrides(
         item.settled_occurrence = None
     if item.pending_occurrence is not None:
         if item.pending_occurrence != get_latest_due_occurrence(
-            item, settled_before, period_start
+            item, settled_before, period_start, shift_weekend
         ):
             item.pending_occurrence = None
 
@@ -279,13 +286,15 @@ def build_budget_payload(session: Session, today: date) -> dict:
     expenses = session.query(ExpenseItem).order_by(ExpenseItem.name).all()
 
     now = datetime.now()
-    period_start = get_previous_payday(today, settings.payday_day)
+    # Paydays and pay due on a weekend move to the Friday before; bills don't.
+    shift = settings.shift_weekend_paydays
+    period_start = get_previous_payday(today, settings.payday_day, shift)
 
     # The day from which money still counts as unmoved. Bills clear on their due
     # day; pay only does so on payday itself, so the two boundaries differ by a
     # day and each item type has to be judged against its own.
     expenses_settled_before = expense_window_start(today)
-    income_settled_before = income_window_start(today, settings.payday_day)
+    income_settled_before = income_window_start(today, settings.payday_day, shift)
 
     # Retire occurrence overrides the calendar has caught up with, then
     # auto-archive past ephemeral items. A one-time item still marked pending is
@@ -293,7 +302,7 @@ def build_budget_payload(session: Session, today: date) -> dict:
     for income_item in income_items:
         if income_item.archived_at is None:
             clear_stale_overrides(
-                income_item, today, income_settled_before, period_start
+                income_item, today, income_settled_before, period_start, shift
             )
         if income_item.archived_at is None and income_item.is_ephemeral:
             if (
@@ -331,8 +340,8 @@ def build_budget_payload(session: Session, today: date) -> dict:
     net_position = totals["net_position"]
 
     # Calculate deadline-aware totals
-    next_payday = get_next_payday(today, settings.payday_day)
-    next_period_end = get_payday_after(next_payday, settings.payday_day)
+    next_payday = get_next_payday(today, settings.payday_day, shift)
+    next_period_end = get_payday_after(next_payday, settings.payday_day, shift)
 
     # Both periods come out of the one calculator, so the summary card, the
     # section headers and the roadmap can't tell different stories about the
@@ -349,6 +358,7 @@ def build_budget_payload(session: Session, today: date) -> dict:
             today,
             start,
             end,
+            shift_weekend=shift,
         )
 
     current_period = flow(today, next_payday)
@@ -382,9 +392,11 @@ def build_budget_payload(session: Session, today: date) -> dict:
     expenses_future_ids: list[int] = []
 
     # Look further ahead for "future" expenses (13 months to catch yearly expenses)
-    future_window_end = get_payday_after(next_period_end, settings.payday_day)
+    future_window_end = get_payday_after(next_period_end, settings.payday_day, shift)
     for _ in range(12):  # 13 months total
-        future_window_end = get_payday_after(future_window_end, settings.payday_day)
+        future_window_end = get_payday_after(
+            future_window_end, settings.payday_day, shift
+        )
 
     for expense in active_expenses:
         if expense.is_savings_goal:
@@ -459,7 +471,7 @@ def build_budget_payload(session: Session, today: date) -> dict:
     for income_item in active_income:
         entry = income_item.to_dict()
         checkpoint = get_checkpoint_occurrence(
-            income_item, income_settled_before, period_start
+            income_item, income_settled_before, period_start, shift
         )
         entry["next_occurrence_date"] = checkpoint.isoformat() if checkpoint else None
         entry["is_settled"] = (

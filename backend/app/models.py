@@ -210,6 +210,11 @@ class BudgetSettings(Base):
     )
     # Payday day of month (1-31) - the rollover anchor for budget calculations
     payday_day: Mapped[int] = mapped_column(Integer, nullable=False, default=25)
+    # Pay due on a Saturday or Sunday lands on the Friday before, so paydays and
+    # income occurrences move there. Bills keep their own dates.
+    shift_weekend_paydays: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
 
     def to_dict(self) -> dict:
         """Convert to dictionary."""
@@ -218,6 +223,7 @@ class BudgetSettings(Base):
             "tax_percentage": float(self.tax_percentage),
             "updated_at": self.updated_at.isoformat(),
             "payday_day": self.payday_day,
+            "shift_weekend_paydays": self.shift_weekend_paydays,
         }
 
 
