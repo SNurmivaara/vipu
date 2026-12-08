@@ -387,7 +387,7 @@
           "Net Worth"
         ],
         "summary": "Create a new net worth snapshot with entries.",
-        "description": "Requires month and year. Entries should be a list of {category_id, amount}.\nCalculated totals are computed automatically from entries."
+        "description": "Requires month and year. Entries should be a list of\n{category_id, amount, contribution?}. contribution is the net money put in\n(negative: taken out) during the month; market_change and saved_change in\nthe response split change_from_previous using it.\nCalculated totals are computed automatically from entries."
       }
     },
     "/api/networth/seed": {

@@ -1896,7 +1896,7 @@ class TestMarketSavedSplit:
         assert data["contributions_missing"] == []
 
     def test_gap_month_reports_null(self, client, split_categories):
-        """change_from_previous compares with the calendar month before; so does this."""
+        """Like change_from_previous, the split compares with the month before."""
         cats = split_categories
         _snapshot(client, 2024, 1, [(cats["Investments"], 100000)])
         data = _snapshot(client, 2024, 3, [(cats["Investments"], 105000)])

@@ -208,6 +208,77 @@ class TestFigures:
             f"{latest['total_liabilities']:.2f} €" in markdown
         )
         assert "### Trend (newest first)" in markdown
+        # No category tracks the market, so there is no split to report.
+        assert "Change from previous month" not in markdown
+
+    def test_wealth_splits_the_change_into_saved_and_market(self, client, monkeypatch):
+        """Example figures from issue #261: +3500 = saved +1000, market +2500."""
+        freeze(monkeypatch, 2026, 6, 10)
+        assets = client.post(
+            "/api/networth/groups", json={"name": "Assets", "group_type": "asset"}
+        ).json
+        loans = client.post(
+            "/api/networth/groups", json={"name": "Loans", "group_type": "liability"}
+        ).json
+        funds, cash, loan = (
+            client.post(
+                "/api/networth/categories",
+                json={"name": name, "group_id": group["id"], "tracks_market": tracks},
+            ).json["id"]
+            for name, group, tracks in (
+                ("Funds", assets, True),
+                ("Cash", assets, False),
+                ("Loan", loans, False),
+            )
+        )
+        client.post(
+            "/api/networth",
+            json={
+                "year": 2026,
+                "month": 4,
+                "entries": [
+                    {"category_id": funds, "amount": 100000},
+                    {"category_id": cash, "amount": 10000},
+                    {"category_id": loan, "amount": -20000},
+                ],
+            },
+        )
+        may = client.post(
+            "/api/networth",
+            json={
+                "year": 2026,
+                "month": 5,
+                "entries": [
+                    {"category_id": funds, "amount": 103000, "contribution": 500},
+                    {"category_id": cash, "amount": 10200},
+                    {"category_id": loan, "amount": -19700},
+                ],
+            },
+        ).json
+
+        markdown = client.get("/api/summary").json["markdown"]
+        assert (
+            "- Change from previous month: +3500.00 € = saved +1000.00 €, "
+            "market +2500.00 €" in markdown
+        )
+        assert "Approximate" not in markdown
+
+        client.put(
+            f"/api/networth/{may['id']}",
+            json={
+                "entries": [
+                    {"category_id": funds, "amount": 103000},
+                    {"category_id": cash, "amount": 10200},
+                    {"category_id": loan, "amount": -19700},
+                ]
+            },
+        )
+        markdown = client.get("/api/summary").json["markdown"]
+        assert (
+            "- Change from previous month: +3500.00 € = saved +500.00 €, "
+            "market +3000.00 €" in markdown
+        )
+        assert "Approximate: no contribution recorded for Funds" in markdown
 
     def test_fire_inputs_are_labelled_as_derived_or_overridden(
         self, seeded_client, monkeypatch

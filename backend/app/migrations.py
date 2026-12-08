@@ -348,6 +348,19 @@ MIGRATIONS: list[dict] = [
                 NUMERIC(5,2) NOT NULL DEFAULT 15.0;
         """,
     },
+    {
+        "id": "017_networth_market_split",
+        "name": "Add tracks_market to net worth categories and contribution to entries",
+        # Splits a snapshot's change into market movement and money saved.
+        # Additive: no category tracks the market and no contribution is
+        # recorded until the user sets them.
+        "sql": """
+            ALTER TABLE networth_categories
+                ADD COLUMN IF NOT EXISTS tracks_market BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE networth_entries
+                ADD COLUMN IF NOT EXISTS contribution NUMERIC(12,2);
+        """,
+    },
 ]
 
 

@@ -83,7 +83,15 @@ the two places, each correct as of its own date.
 Liabilities are stored negative in `entries`. The `liabilities_by_group` and \
 `liabilities_by_category` blocks restate them as positive magnitudes, since a \
 forecast reads those as balances to pay down. `by_group` and `percentages` \
-cover assets only, so the two breakdowns do not reconcile into one column.\
+cover assets only, so the two breakdowns do not reconcile into one column.
+
+Each snapshot splits `change_from_previous` into `market_change`, the value \
+movement of the categories marked `tracks_market` net of the money put into \
+them that month (each entry's `contribution`), and `saved_change`, the rest: \
+cash saved, money invested and loan principal repaid. Both are null when there \
+is no snapshot for the month before. `contributions_missing` names tracked \
+categories with no recorded contribution; those count as 0, so the split is \
+approximate and any money put in there shows as market movement.\
 """
 
 GOALS_DESCRIPTION = """\
