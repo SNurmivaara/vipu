@@ -17,7 +17,7 @@ export function formatCurrency(value: number): string {
 }
 
 /**
- * Format a number as European currency, rounded to whole euros (1 234 €)
+ * Format a number as European currency, rounded-sm to whole euros (1 234 €)
  * No decimal places shown.
  */
 export function formatCurrencyRounded(value: number): string {

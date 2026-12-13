@@ -59,7 +59,7 @@ function SnapshotRow({
           <div className="flex items-center gap-4">
             <svg
               className={cn(
-                "w-4 h-4 text-gray-400 transition-transform flex-shrink-0",
+                "w-4 h-4 text-gray-400 transition-transform shrink-0",
                 isExpanded && "rotate-90"
               )}
               fill="none"
@@ -86,7 +86,7 @@ function SnapshotRow({
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={onEdit}
-            className="p-1.5 text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+            className="p-1.5 text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm"
             title="Edit"
           >
             <svg
@@ -106,7 +106,7 @@ function SnapshotRow({
           </button>
           <button
             onClick={onDelete}
-            className="p-1.5 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+            className="p-1.5 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm"
             title="Delete"
           >
             <svg
@@ -143,7 +143,7 @@ function SnapshotRow({
                       </span>
                       <span
                         className={cn(
-                          "tabular-nums whitespace-nowrap flex-shrink-0",
+                          "tabular-nums whitespace-nowrap shrink-0",
                           entry.balance >= 0
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-red-600 dark:text-red-400"
@@ -169,7 +169,7 @@ function SnapshotRow({
                       </span>
                       <span
                         className={cn(
-                          "tabular-nums whitespace-nowrap flex-shrink-0",
+                          "tabular-nums whitespace-nowrap shrink-0",
                           entry.balance >= 0
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-red-600 dark:text-red-400"
@@ -285,7 +285,7 @@ export function BudgetHistory({ snapshots }: BudgetHistoryProps) {
     <div className="space-y-4">
       <BudgetChart snapshots={snapshots} />
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
           <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
             Monthly budget change
@@ -385,7 +385,7 @@ export function BudgetHistory({ snapshots }: BudgetHistoryProps) {
                     <div className="space-y-2">
                       {editingSnapshot.entries.filter((e) => !e.is_credit).map((entry) => (
                         <div key={entry.id} className="flex items-center gap-3">
-                          <label className="text-sm text-gray-600 dark:text-gray-400 w-28 truncate flex-shrink-0">
+                          <label className="text-sm text-gray-600 dark:text-gray-400 w-28 truncate shrink-0">
                             {entry.account_name}
                           </label>
                           <input
@@ -407,7 +407,7 @@ export function BudgetHistory({ snapshots }: BudgetHistoryProps) {
                     <div className="space-y-2">
                       {editingSnapshot.entries.filter((e) => e.is_credit).map((entry) => (
                         <div key={entry.id} className="flex items-center gap-3">
-                          <label className="text-sm text-gray-600 dark:text-gray-400 w-28 truncate flex-shrink-0">
+                          <label className="text-sm text-gray-600 dark:text-gray-400 w-28 truncate shrink-0">
                             {entry.account_name}
                           </label>
                           <input

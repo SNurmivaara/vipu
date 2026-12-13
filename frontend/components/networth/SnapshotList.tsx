@@ -59,7 +59,7 @@ export function SnapshotList({ snapshots, categories }: SnapshotListProps) {
 
   if (snapshots.length === 0) {
     return (
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-6">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-6">
         <div className="text-center text-gray-500 dark:text-gray-400">
           No snapshots yet. Create your first snapshot to start tracking your net worth.
         </div>
@@ -69,7 +69,7 @@ export function SnapshotList({ snapshots, categories }: SnapshotListProps) {
 
   return (
     <>
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
           <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
             History
@@ -144,7 +144,7 @@ export function SnapshotList({ snapshots, categories }: SnapshotListProps) {
                   <div className="flex items-center gap-2 ml-4" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => setEditingSnapshot(snapshot)}
-                      className="p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+                      className="p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm"
                       title="Edit"
                     >
                       <svg
@@ -164,7 +164,7 @@ export function SnapshotList({ snapshots, categories }: SnapshotListProps) {
                     </button>
                     <button
                       onClick={() => setDeletingSnapshot(snapshot)}
-                      className="p-1.5 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+                      className="p-1.5 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm"
                       title="Delete"
                     >
                       <svg
@@ -205,7 +205,7 @@ export function SnapshotList({ snapshots, categories }: SnapshotListProps) {
                                 </span>
                                 <span
                                   className={cn(
-                                    "tabular-nums whitespace-nowrap flex-shrink-0",
+                                    "tabular-nums whitespace-nowrap shrink-0",
                                     entry.isLiability
                                       ? "text-red-600 dark:text-red-400"
                                       : "text-emerald-600 dark:text-emerald-400"

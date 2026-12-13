@@ -344,7 +344,7 @@ export function SnapshotForm({
                           <Select.Item
                             key={m.value}
                             value={String(m.value)}
-                            className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-gray-900 dark:text-gray-100 outline-none"
+                            className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm text-gray-900 dark:text-gray-100 outline-hidden"
                           >
                             <Select.ItemText>{m.label}</Select.ItemText>
                           </Select.Item>
@@ -389,7 +389,7 @@ export function SnapshotForm({
                           <Select.Item
                             key={y}
                             value={String(y)}
-                            className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-gray-900 dark:text-gray-100 outline-none"
+                            className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 rounded-sm text-gray-900 dark:text-gray-100 outline-hidden"
                           >
                             <Select.ItemText>{y}</Select.ItemText>
                           </Select.Item>
@@ -492,7 +492,7 @@ export function SnapshotForm({
               <button
                 type="submit"
                 disabled={isPending}
-                className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
               >
                 {isPending ? "Saving..." : isUpdating ? "Update" : "Save"}
               </button>
@@ -581,7 +581,7 @@ function GroupSection({
                   "w-full px-3 py-1.5 text-right border rounded-md text-sm",
                   "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
                   "border-gray-300 dark:border-gray-700",
-                  "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 )}
               />
             </div>

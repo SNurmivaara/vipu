@@ -306,7 +306,7 @@ export function NetWorthChart({ snapshots, netWorthGoals = [] }: NetWorthChartPr
 
   if (snapshots.length === 0) {
     return (
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
         <div className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-4">
           NW Trend
         </div>
@@ -382,7 +382,7 @@ export function NetWorthChart({ snapshots, netWorthGoals = [] }: NetWorthChartPr
   };
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
+    <div className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800 p-4">
       <div className="flex items-center justify-between mb-4">
         <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
           NW Trend
@@ -394,7 +394,7 @@ export function NetWorthChart({ snapshots, netWorthGoals = [] }: NetWorthChartPr
               <button
                 key={scale}
                 onClick={() => handleTimeScaleChange(scale)}
-                className={`px-2.5 py-1.5 text-sm rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`px-2.5 py-1.5 text-sm rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 ${
                   timeScale === scale
                     ? "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300"
                     : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
@@ -407,7 +407,7 @@ export function NetWorthChart({ snapshots, netWorthGoals = [] }: NetWorthChartPr
           <button
             onClick={handleToggleForecast}
             aria-label="Toggle forecast"
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 text-sm rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 text-sm rounded-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 ${
               showForecast
                 ? "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"
                 : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"

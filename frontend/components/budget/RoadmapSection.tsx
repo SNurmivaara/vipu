@@ -25,7 +25,7 @@ function formatMonthYear(isoDate: string): string {
 
 function formatMonths(months: number): string {
   if (months < 1) return "<1 mo";
-  const rounded = Math.round(months * 10) / 10;
+  const rounded-sm = Math.round(months * 10) / 10;
   return `${rounded % 1 === 0 ? rounded.toFixed(0) : rounded.toFixed(1)} mo`;
 }
 
@@ -138,7 +138,7 @@ export function RoadmapSection() {
   };
 
   return (
-    <section className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800">
+    <section className="bg-white dark:bg-gray-900 rounded-lg shadow-xs border border-gray-200 dark:border-gray-800">
       <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center">
         <div className="flex items-baseline gap-3">
           <h2 className="font-semibold text-gray-900 dark:text-gray-100">
@@ -161,7 +161,7 @@ export function RoadmapSection() {
         </div>
         <button
           onClick={openNew}
-          className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 px-3 py-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 px-3 py-2 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           + Add
         </button>
@@ -249,7 +249,7 @@ function StepCard({ step, index, isLast, onClick, onMove }: StepCardProps) {
     <>
       <div
         onClick={onClick}
-        className={`group relative w-56 shrink-0 rounded-lg border p-3 cursor-pointer hover:shadow-sm transition-shadow ${STATUS_STYLES[step.status]}`}
+        className={`group relative w-56 shrink-0 rounded-lg border p-3 cursor-pointer hover:shadow-xs transition-shadow ${STATUS_STYLES[step.status]}`}
       >
         <div className="flex items-center justify-between mb-1.5">
           <div className="flex items-center gap-2 min-w-0">

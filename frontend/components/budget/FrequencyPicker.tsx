@@ -36,7 +36,7 @@ export function FrequencyPicker({
         className={cn(
           "w-16 px-2 py-1.5 text-center border border-gray-300 dark:border-gray-700 rounded-md",
           "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-          "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         )}
       />
       <select
@@ -45,7 +45,7 @@ export function FrequencyPicker({
         className={cn(
           "px-2 py-1.5 border border-gray-300 dark:border-gray-700 rounded-md",
           "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-          "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          "focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         )}
       >
         {FREQUENCY_UNITS.map((u) => (
