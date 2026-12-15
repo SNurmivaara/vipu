@@ -233,6 +233,8 @@ export interface NetWorthCategory {
   group_id: number;
   group: NetWorthGroup;
   is_personal: boolean;
+  /** Funds, shares, crypto: movement beyond contributions counts as market. */
+  tracks_market: boolean;
   display_order: number;
   created_at: string;
 }
@@ -242,6 +244,8 @@ export interface NetWorthEntry {
   category_id: number;
   category: NetWorthCategory;
   amount: number;
+  /** Net money put in that month (negative: taken out); null when not recorded. */
+  contribution: number | null;
 }
 
 export interface NetWorthSnapshot {
@@ -256,6 +260,11 @@ export interface NetWorthSnapshot {
   change_percent: number;
   personal_wealth: number;
   company_wealth: number;
+  /** Null for a snapshot without a previous month to compare with. */
+  market_change: number | null;
+  saved_change: number | null;
+  /** Tracked categories without a recorded contribution: the split is approximate. */
+  contributions_missing: string[];
   entries: NetWorthEntry[];
   by_group: Record<string, number>;
   percentages: Record<string, number>;
@@ -264,6 +273,7 @@ export interface NetWorthSnapshot {
 export interface NetWorthEntryInput {
   category_id: number;
   amount: number;
+  contribution?: number | null;
 }
 
 export interface CreateSnapshotInput {
@@ -280,6 +290,7 @@ export interface CategoryFormData {
   name: string;
   group_id: number;
   is_personal: boolean;
+  tracks_market: boolean;
   display_order: number;
 }
 
