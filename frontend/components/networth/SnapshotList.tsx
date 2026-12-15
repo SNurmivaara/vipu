@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NetWorthSnapshot, NetWorthCategory } from "@/types";
 import { deleteSnapshot } from "@/lib/api";
 import { formatCurrencyRounded, cn } from "@/lib/utils";
+import { marketSplit, formatSignedCurrencyRounded } from "@/lib/marketSplit";
 import { useToast } from "@/components/ui/Toast";
 import { SnapshotForm } from "./SnapshotForm";
 
@@ -93,6 +94,7 @@ export function SnapshotList({ snapshots, categories }: SnapshotListProps) {
                   : "text-gray-500 dark:text-gray-400";
             const changePrefix = snapshot.change_from_previous > 0 ? "+" : "";
             const isExpanded = expandedIds.has(snapshot.id);
+            const split = marketSplit(snapshot);
 
             // Group entries by their category's group
             const entriesByGroup = snapshot.entries.reduce((acc, entry) => {
@@ -188,6 +190,27 @@ export function SnapshotList({ snapshots, categories }: SnapshotListProps) {
                 {/* Expanded details */}
                 {isExpanded && (
                   <div className="px-4 pb-4 pt-1 bg-gray-50 dark:bg-gray-800/30">
+                    {split && (
+                      <div className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+                        <div>
+                          Saved{" "}
+                          <span className="tabular-nums font-medium text-gray-900 dark:text-gray-100">
+                            {formatSignedCurrencyRounded(split.saved)}
+                          </span>
+                          , market{" "}
+                          <span className="tabular-nums font-medium text-gray-900 dark:text-gray-100">
+                            {formatSignedCurrencyRounded(split.market)}
+                          </span>
+                        </div>
+                        {split.missing.length > 0 && (
+                          <div className="text-amber-700 dark:text-amber-400">
+                            Approximate: no money put in recorded for{" "}
+                            {split.missing.join(", ")}, so any there counts as market
+                            movement.
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-3">
                       {Object.entries(entriesByGroup).map(([groupName, entries]) => (
                         <div key={groupName} className="min-w-0">

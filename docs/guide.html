@@ -396,7 +396,18 @@
         <li><strong>Saved change</strong> - everything else: cash saved, money invested and loan principal repaid</li>
       </ul>
       <p>
-        For example, investments going from 100,000 to 103,000 with 500 bought, cash rising by 200 and a loan falling by 300 make +3,500 in total: +2,500 market and +1,000 saved. A tracked category with no recorded contribution counts as zero and is listed as missing, so the split is approximate. The split is available in the API, the AI summary and the MCP server; the net worth page does not show it yet.
+        For example, investments going from 100,000 to 103,000 with 500 bought, cash rising by 200 and a loan falling by 300 make +3,500 in total: +2,500 market and +1,000 saved. A tracked category with no recorded contribution counts as zero and is listed as missing, so the split is approximate.
+      </p>
+      <p>
+        On the net worth page:
+      </p>
+      <ul>
+        <li><strong>Set the flag</strong> - open <strong>Manage categories</strong> from the menu, edit a category in an asset group and tick <strong>Tracks market</strong>. Liability categories never track the market. The flag applies to past months too, because the split is worked out each time it is shown.</li>
+        <li><strong>Enter contributions</strong> - in <strong>Record balances</strong>, each tracked category has a second input, <strong>Net money put in this month</strong>, below its balance. Leave it blank when you don't know it; enter 0 when you put nothing in. A contribution needs a balance on the same row, and it does not count towards the form's totals. Copying the previous month or filling from the budget never fills it in.</li>
+        <li><strong>Read the split</strong> - the Monthly Change card shows saved and market for the latest month, and each expanded month in the history shows them too, with the categories missing a contribution when the split is approximate. The split is hidden for the first month and when no category tracks the market.</li>
+      </ul>
+      <p>
+        The split is also available in the API, the AI summary and the MCP server.
       </p>
 
       <h3>Charts and Trends</h3>

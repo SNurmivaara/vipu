@@ -4,7 +4,12 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Select from "@radix-ui/react-select";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { NetWorthCategory, NetWorthSnapshot, NetWorthGroup } from "@/types";
+import {
+  NetWorthCategory,
+  NetWorthEntryInput,
+  NetWorthSnapshot,
+  NetWorthGroup,
+} from "@/types";
 import { createSnapshot, updateSnapshot, getSnapshotPrefill, getPreviousEntries } from "@/lib/api";
 import { formatCurrency, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
@@ -51,6 +56,43 @@ function findMatchingCategory(
   );
 }
 
+type AmountMap = Record<number, number>;
+
+/** Balances as absolute values (liabilities are negated again on submit). */
+function amountsOf(snapshot: NetWorthSnapshot): AmountMap {
+  const result: AmountMap = {};
+  snapshot.entries.forEach((entry) => {
+    result[entry.category_id] = Math.abs(entry.amount);
+  });
+  return result;
+}
+
+/**
+ * Signed contributions of every entry that has one, including entries whose
+ * category no longer tracks the market, so that saving keeps them.
+ */
+function contributionsOf(snapshot: NetWorthSnapshot): AmountMap {
+  const result: AmountMap = {};
+  snapshot.entries.forEach((entry) => {
+    if (entry.contribution !== null && entry.contribution !== undefined) {
+      result[entry.category_id] = entry.contribution;
+    }
+  });
+  return result;
+}
+
+/** Set a key from a number input, or remove it when the input is blank. */
+function setOrClear(prev: AmountMap, id: number, raw: string): AmountMap {
+  const parsed = parseFloat(raw);
+  const next = { ...prev };
+  if (Number.isNaN(parsed)) {
+    delete next[id];
+  } else {
+    next[id] = parsed;
+  }
+  return next;
+}
+
 const MONTHS = [
   { value: 1, label: "January" },
   { value: 2, label: "February" },
@@ -77,7 +119,10 @@ export function SnapshotForm({
   const now = useMemo(() => new Date(), []);
   const [month, setMonth] = useState(existingSnapshot?.month ?? now.getMonth() + 1);
   const [year, setYear] = useState(existingSnapshot?.year ?? now.getFullYear());
-  const [amounts, setAmounts] = useState<Record<number, number>>({});
+  const [amounts, setAmounts] = useState<AmountMap>({});
+  // Signed, kept apart from amounts: never negated, never copied or prefilled.
+  const [contributions, setContributions] = useState<AmountMap>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [isPrefilling, setIsPrefilling] = useState(false);
   const [isCopyingPrevious, setIsCopyingPrevious] = useState(false);
 
@@ -104,17 +149,16 @@ export function SnapshotForm({
         // Editing from snapshot list
         setMonth(existingSnapshot.month);
         setYear(existingSnapshot.year);
-        const entryAmounts: Record<number, number> = {};
-        existingSnapshot.entries.forEach((entry) => {
-          entryAmounts[entry.category_id] = Math.abs(entry.amount);
-        });
-        setAmounts(entryAmounts);
+        setAmounts(amountsOf(existingSnapshot));
+        setContributions(contributionsOf(existingSnapshot));
       } else {
         // New snapshot - start with current month
         setMonth(now.getMonth() + 1);
         setYear(now.getFullYear());
         setAmounts({});
+        setContributions({});
       }
+      setFormError(null);
     }
   }, [open, existingSnapshot, now]);
 
@@ -123,15 +167,14 @@ export function SnapshotForm({
     if (!open || isEditingFromList) return;
 
     if (existingSnapshotForSelection) {
-      const entryAmounts: Record<number, number> = {};
-      existingSnapshotForSelection.entries.forEach((entry) => {
-        entryAmounts[entry.category_id] = Math.abs(entry.amount);
-      });
-      setAmounts(entryAmounts);
+      setAmounts(amountsOf(existingSnapshotForSelection));
+      setContributions(contributionsOf(existingSnapshotForSelection));
     } else {
       // New month - clear the form
       setAmounts({});
+      setContributions({});
     }
+    setFormError(null);
   }, [open, month, year, existingSnapshotForSelection, isEditingFromList]);
 
   const handlePrefillFromBudget = useCallback(async () => {
@@ -213,13 +256,8 @@ export function SnapshotForm({
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({
-      id,
-      entries,
-    }: {
-      id: number;
-      entries: { category_id: number; amount: number }[];
-    }) => updateSnapshot(id, { entries }),
+    mutationFn: ({ id, entries }: { id: number; entries: NetWorthEntryInput[] }) =>
+      updateSnapshot(id, { entries }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["networth-snapshots"] });
       queryClient.invalidateQueries({ queryKey: ["goals-progress"] });
@@ -271,7 +309,21 @@ export function SnapshotForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const entries = categories
+    // A contribution belongs to an entry, so it needs a balance (0 is one).
+    const orphaned = categories.filter(
+      (cat) =>
+        cat.tracks_market &&
+        contributions[cat.id] !== undefined &&
+        amounts[cat.id] === undefined
+    );
+    if (orphaned.length > 0) {
+      const names = orphaned.map((cat) => cat.name).join(", ");
+      setFormError(`Enter a balance for ${names}, or clear its money put in.`);
+      return;
+    }
+    setFormError(null);
+
+    const entries: NetWorthEntryInput[] = categories
       // A missing key means blank (not recorded); 0 is a real balance.
       .filter((cat) => amounts[cat.id] !== undefined)
       .map((cat) => {
@@ -280,6 +332,9 @@ export function SnapshotForm({
         return {
           category_id: cat.id,
           amount: isLiability ? -amounts[cat.id] : amounts[cat.id],
+          // PUT replaces every entry, so send each stored contribution, also
+          // those on categories that no longer show the input. Blank is null.
+          contribution: contributions[cat.id] ?? null,
         };
       });
 
@@ -445,6 +500,8 @@ export function SnapshotForm({
                     categories={cats}
                     amounts={amounts}
                     setAmounts={setAmounts}
+                    contributions={contributions}
+                    setContributions={setContributions}
                     isLiability={isLiability}
                   />
                 );
@@ -479,6 +536,12 @@ export function SnapshotForm({
               </div>
             </div>
 
+            {formError && (
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {formError}
+              </p>
+            )}
+
             {/* Actions */}
             <div className="flex justify-end gap-3 pt-2">
               <Dialog.Close asChild>
@@ -509,14 +572,25 @@ function GroupSection({
   categories,
   amounts,
   setAmounts,
+  contributions,
+  setContributions,
   isLiability,
 }: {
   group: NetWorthGroup;
   categories: NetWorthCategory[];
-  amounts: Record<number, number>;
-  setAmounts: React.Dispatch<React.SetStateAction<Record<number, number>>>;
+  amounts: AmountMap;
+  setAmounts: React.Dispatch<React.SetStateAction<AmountMap>>;
+  contributions: AmountMap;
+  setContributions: React.Dispatch<React.SetStateAction<AmountMap>>;
   isLiability: boolean;
 }) {
+  const inputClass = cn(
+    "w-full px-3 py-1.5 text-right border rounded-md text-sm",
+    "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
+    "border-gray-300 dark:border-gray-700",
+    "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+  );
+
   return (
     <div
       className={cn(
@@ -545,7 +619,8 @@ function GroupSection({
       </div>
       <div className="space-y-2">
         {categories.map((cat) => (
-          <div key={cat.id} className="flex items-center gap-3">
+          <div key={cat.id} className="space-y-1">
+          <div className="flex items-center gap-3">
             <label
               htmlFor={`cat-${cat.id}`}
               className="flex-1 text-sm text-gray-700 dark:text-gray-300"
@@ -563,28 +638,44 @@ function GroupSection({
                 id={`cat-${cat.id}`}
                 value={amounts[cat.id] ?? ""}
                 onChange={(e) => {
-                  const parsed = parseFloat(e.target.value);
-                  setAmounts((prev) => {
-                    const next = { ...prev };
-                    if (Number.isNaN(parsed)) {
-                      delete next[cat.id];
-                    } else {
-                      next[cat.id] = parsed;
-                    }
-                    return next;
-                  });
+                  const raw = e.target.value;
+                  setAmounts((prev) => setOrClear(prev, cat.id, raw));
                 }}
                 min={0}
                 step={0.01}
                 placeholder="0,00"
-                className={cn(
-                  "w-full px-3 py-1.5 text-right border rounded-md text-sm",
-                  "bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100",
-                  "border-gray-300 dark:border-gray-700",
-                  "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                )}
+                className={inputClass}
               />
             </div>
+          </div>
+          {cat.tracks_market && (
+            <div className="flex items-center gap-3">
+              <div className="flex-1 pl-4 text-sm text-gray-500 dark:text-gray-400">
+                <label htmlFor={`contribution-${cat.id}`}>
+                  <span className="sr-only">{cat.name}: </span>
+                  Net money put in this month
+                </label>
+                <p id={`contribution-hint-${cat.id}`} className="text-xs">
+                  Negative for a sale or withdrawal
+                </p>
+              </div>
+              <div className="w-32">
+                <input
+                  type="number"
+                  id={`contribution-${cat.id}`}
+                  value={contributions[cat.id] ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setContributions((prev) => setOrClear(prev, cat.id, raw));
+                  }}
+                  step={0.01}
+                  aria-describedby={`contribution-hint-${cat.id}`}
+                  placeholder="Not recorded"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          )}
           </div>
         ))}
       </div>
