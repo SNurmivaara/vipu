@@ -620,62 +620,62 @@ function GroupSection({
       <div className="space-y-2">
         {categories.map((cat) => (
           <div key={cat.id} className="space-y-1">
-          <div className="flex items-center gap-3">
-            <label
-              htmlFor={`cat-${cat.id}`}
-              className="flex-1 text-sm text-gray-700 dark:text-gray-300"
-            >
-              {cat.name}
-              {!cat.is_personal && (
-                <span className="ml-1 text-sm text-gray-400 dark:text-gray-500">
-                  (company)
-                </span>
-              )}
-            </label>
-            <div className="w-32">
-              <input
-                type="number"
-                id={`cat-${cat.id}`}
-                value={amounts[cat.id] ?? ""}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setAmounts((prev) => setOrClear(prev, cat.id, raw));
-                }}
-                min={0}
-                step={0.01}
-                placeholder="0,00"
-                className={inputClass}
-              />
-            </div>
-          </div>
-          {cat.tracks_market && (
             <div className="flex items-center gap-3">
-              <div className="flex-1 pl-4 text-sm text-gray-500 dark:text-gray-400">
-                <label htmlFor={`contribution-${cat.id}`}>
-                  <span className="sr-only">{cat.name}: </span>
-                  Net money put in this month
-                </label>
-                <p id={`contribution-hint-${cat.id}`} className="text-xs">
-                  Negative for a sale or withdrawal
-                </p>
-              </div>
+              <label
+                htmlFor={`cat-${cat.id}`}
+                className="flex-1 text-sm text-gray-700 dark:text-gray-300"
+              >
+                {cat.name}
+                {!cat.is_personal && (
+                  <span className="ml-1 text-sm text-gray-400 dark:text-gray-500">
+                    (company)
+                  </span>
+                )}
+              </label>
               <div className="w-32">
                 <input
                   type="number"
-                  id={`contribution-${cat.id}`}
-                  value={contributions[cat.id] ?? ""}
+                  id={`cat-${cat.id}`}
+                  value={amounts[cat.id] ?? ""}
                   onChange={(e) => {
                     const raw = e.target.value;
-                    setContributions((prev) => setOrClear(prev, cat.id, raw));
+                    setAmounts((prev) => setOrClear(prev, cat.id, raw));
                   }}
+                  min={0}
                   step={0.01}
-                  aria-describedby={`contribution-hint-${cat.id}`}
-                  placeholder="Not recorded"
+                  placeholder="0,00"
                   className={inputClass}
                 />
               </div>
             </div>
-          )}
+            {cat.tracks_market && (
+              <div className="flex items-center gap-3">
+                <div className="flex-1 pl-4 text-sm text-gray-500 dark:text-gray-400">
+                  <label htmlFor={`contribution-${cat.id}`}>
+                    <span className="sr-only">{cat.name}: </span>
+                    Net money put in this month
+                  </label>
+                  <p id={`contribution-hint-${cat.id}`} className="text-xs">
+                    Negative for a sale or withdrawal
+                  </p>
+                </div>
+                <div className="w-32">
+                  <input
+                    type="number"
+                    id={`contribution-${cat.id}`}
+                    value={contributions[cat.id] ?? ""}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setContributions((prev) => setOrClear(prev, cat.id, raw));
+                    }}
+                    step={0.01}
+                    aria-describedby={`contribution-hint-${cat.id}`}
+                    placeholder="Not recorded"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>
