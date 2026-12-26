@@ -51,6 +51,7 @@ interface CategoryFormState {
   name: string;
   group_id: number;
   is_personal: boolean;
+  tracks_market: boolean;
   display_order: number;
 }
 
@@ -65,6 +66,7 @@ const defaultCategoryFormState: CategoryFormState = {
   name: "",
   group_id: 0,
   is_personal: true,
+  tracks_market: false,
   display_order: 0,
 };
 
@@ -145,6 +147,8 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
       updateCategory(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["networth-categories"] });
+      // The market/saved split is computed on read from tracks_market.
+      queryClient.invalidateQueries({ queryKey: ["networth-snapshots"] });
       toast({ title: "Category updated", type: "success" });
       resetCategoryForm();
     },
@@ -195,10 +199,14 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
       name: category.name,
       group_id: category.group_id,
       is_personal: category.is_personal,
+      tracks_market: category.tracks_market,
       display_order: category.display_order,
     });
     setShowCategoryForm(true);
   };
+
+  const selectedGroupIsAsset =
+    groups.find((g) => g.id === categoryFormState.group_id)?.group_type === "asset";
 
   const handleGroupSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -211,10 +219,15 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
 
   const handleCategorySubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    // Only assets move with the market; a liability never tracks it.
+    const data: CategoryFormData = {
+      ...categoryFormState,
+      tracks_market: selectedGroupIsAsset && categoryFormState.tracks_market,
+    };
     if (editingCategory) {
-      updateCategoryMutation.mutate({ id: editingCategory.id, data: categoryFormState });
+      updateCategoryMutation.mutate({ id: editingCategory.id, data });
     } else {
-      createCategoryMutation.mutate(categoryFormState);
+      createCategoryMutation.mutate(data);
     }
   };
 
@@ -551,6 +564,29 @@ export function CategoryManager({ open, onOpenChange, categories }: CategoryMana
                       </div>
                     </div>
 
+                    {selectedGroupIsAsset && (
+                      <div>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={categoryFormState.tracks_market}
+                            onChange={(e) =>
+                              setCategoryFormState((s) => ({ ...s, tracks_market: e.target.checked }))
+                            }
+                            aria-describedby="tracks-market-hint"
+                            className="h-4 w-4 rounded border-gray-300"
+                          />
+                          <span className="text-sm text-gray-700 dark:text-gray-300">Tracks market</span>
+                        </label>
+                        <p
+                          id="tracks-market-hint"
+                          className="mt-1 ml-6 text-sm text-gray-500 dark:text-gray-400"
+                        >
+                          For funds, shares and crypto. Applies to past months too.
+                        </p>
+                      </div>
+                    )}
+
                     <div className="flex justify-end gap-3 pt-2">
                       <button
                         type="button"
@@ -760,6 +796,9 @@ function CategoryRow({
         <span className="text-sm text-gray-900 dark:text-gray-100">{category.name}</span>
         {!category.is_personal && (
           <span className="text-sm text-gray-400 dark:text-gray-500">(company)</span>
+        )}
+        {category.tracks_market && (
+          <span className="text-sm text-gray-400 dark:text-gray-500">(tracks market)</span>
         )}
       </div>
       <div className="flex items-center gap-1">

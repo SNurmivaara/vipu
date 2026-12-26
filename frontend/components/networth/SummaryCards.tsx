@@ -2,6 +2,7 @@
 
 import { NetWorthSnapshot } from "@/types";
 import { formatCurrencyRounded, cn, getBalanceColor } from "@/lib/utils";
+import { marketSplit, formatSignedCurrencyRounded } from "@/lib/marketSplit";
 
 interface SummaryCardsProps {
   snapshots: NetWorthSnapshot[];
@@ -52,6 +53,7 @@ export function SummaryCards({ snapshots }: SummaryCardsProps) {
         : "text-gray-600 dark:text-gray-400";
 
   const changePrefix = latest.change_from_previous > 0 ? "+" : "";
+  const split = marketSplit(latest);
 
   return (
     <div className="grid gap-4 sm:grid-cols-3">
@@ -86,6 +88,13 @@ export function SummaryCards({ snapshots }: SummaryCardsProps) {
           {changePrefix}
           {changePercent.toFixed(1).replace(".", ",")} % from previous
         </div>
+        {split && (
+          <div className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+            Saved {formatSignedCurrencyRounded(split.saved)}, market{" "}
+            {formatSignedCurrencyRounded(split.market)}
+            {split.missing.length > 0 && " (approximate)"}
+          </div>
+        )}
       </div>
 
       <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-4">
