@@ -106,7 +106,7 @@ jobs:
       # cache scope, so a saved cache could poison later main and release runs.
       - name: Install uv
         if: steps.pr.outputs.number
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.23"
           enable-cache: false
@@ -119,7 +119,7 @@ jobs:
 
       - name: Set up Node.js
         if: steps.pr.outputs.number
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
           package-manager-cache: false
@@ -135,7 +135,7 @@ jobs:
         id: claude
         if: steps.pr.outputs.number
         timeout-minutes: 55
-        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # CI runs that Claude's own pushes start have claude[bot] as their actor.
